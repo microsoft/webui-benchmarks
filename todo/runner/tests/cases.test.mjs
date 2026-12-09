@@ -32,12 +32,13 @@ const EXPECTED_ROWS = Object.freeze([
   "react",
   "react-tanstack",
   "solid",
+  "hydro-js",
 ]);
 
-test("official matrix publishes exactly the 15 approved rows in order", () => {
+test("official matrix publishes exactly the 16 product rows in order", () => {
   const matrix = createCaseMatrix();
   assert.equal(matrix.length, OFFICIAL_CASE_COUNT);
-  assert.equal(matrix.length, 15);
+  assert.equal(matrix.length, 16);
   assert.deepEqual(
     matrix.map((benchmarkCase) => benchmarkCase.id),
     EXPECTED_ROWS,
@@ -123,7 +124,7 @@ test("metadata separates the product SSR renderer from its transport", () => {
   );
   assert.deepEqual(
     renderers.map((benchmarkCase) => benchmarkCase.id),
-    ["vue", "lit", "preact", "react", "react-tanstack", "solid"],
+    ["vue", "lit", "preact", "react", "react-tanstack", "solid", "hydro-js"],
   );
   assert.ok(
     renderers.every(
@@ -142,9 +143,14 @@ test("metadata separates the product SSR renderer from its transport", () => {
       "react-dom/server renderToReadableStream",
       "react-dom/server stream + @tanstack/react-router renderRouterToStream",
       "solid-js/web renderToStream",
+      "hydro-js-integrations compileSSR (AOT, DOM-free)",
     ],
   );
-  assert.ok(renderers.every(({ streaming }) => streaming === "native"));
+  assert.ok(
+    renderers.every(({ id, streaming }) =>
+      streaming === (id === "hydro-js" ? "buffered" : "native"),
+    ),
+  );
 });
 
 test("framework rows keep their own production servers", () => {
@@ -219,7 +225,7 @@ test("WebUI runtime rows use Light DOM while FAST V3 remains distinct", () => {
 
 test("assertCaseMatrix rejects any deviation from the official contract", () => {
   const matrix = createCaseMatrix();
-  assert.throws(() => assertCaseMatrix(matrix.slice(1)), /exactly 15 rows/u);
+  assert.throws(() => assertCaseMatrix(matrix.slice(1)), /exactly 16 rows/u);
   assert.throws(
     () =>
       assertCaseMatrix([
@@ -283,9 +289,9 @@ test("the complete suite keeps product identity but publishes one buffered respo
       (benchmarkCase) => benchmarkCase.launcher.responseMode === RESPONSE_MODES.complete,
     ),
   );
-  // SvelteKit and Nuxt never had a native streaming path to collect, so their
+  // SvelteKit, Nuxt, and Hydro.js have no native streaming path to collect, so their
   // renderer/streaming labels are identical between suites.
-  const unchanged = ["sveltekit", "nuxt"];
+  const unchanged = ["sveltekit", "nuxt", "hydro-js"];
   for (const id of unchanged) {
     const [before] = progressive.filter((benchmarkCase) => benchmarkCase.id === id);
     const [after] = complete.filter((benchmarkCase) => benchmarkCase.id === id);
@@ -320,12 +326,18 @@ test("case filtering accepts ids, kinds, app ids, and wildcards", () => {
   const matrix = createCaseMatrix();
   assert.equal(filterCases(matrix, ["react"]).length, 1);
   assert.equal(filterCases(matrix, ["react-tanstack"]).length, 1);
-  assert.equal(filterCases(matrix, ["renderer"]).length, 6);
+  assert.equal(filterCases(matrix, ["renderer"]).length, 7);
   assert.equal(filterCases(matrix, ["framework"]).length, 4);
   assert.equal(filterCases(matrix, ["runtime"]).length, 5);
   assert.equal(filterCases(matrix, ["webui-*"]).length, 5);
-  assert.equal(filterCases(matrix, []).length, 15);
+  assert.equal(filterCases(matrix, []).length, 16);
   assert.throws(() => filterCases(matrix, ["does-not-exist"]), /No benchmark/u);
+});
+
+test("Hydro.js is included in the default build", () => {
+  const matrix = createCaseMatrix();
+  const defaults = createBuildPlan(matrix, { all: true, localWebui: false });
+  assert.ok(defaults.some(({ id }) => id === "hydro-js"));
 });
 
 test("build plan deduplicates exact production and release commands", () => {

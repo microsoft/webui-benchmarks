@@ -9,19 +9,21 @@ overrides:
   babel-preset-solid: 1.9.16
 
 allowBuilds:
-  '@microsoft/webui': true
+  "@microsoft/webui": true
   bun: true
   esbuild: true
   sharp: true
 
 minimumReleaseAgeExclude:
-  - '@microsoft/webui-darwin-arm64@3.1.1'
-  - '@microsoft/webui-darwin-x64@3.1.1'
-  - '@microsoft/webui-framework@3.1.1'
-  - '@microsoft/webui-linux-arm64@3.1.1'
-  - '@microsoft/webui-linux-x64@3.1.1'
-  - '@microsoft/webui-delivery@3.1.1'
-  - '@microsoft/webui-win32-arm64@3.1.1'
-  - '@microsoft/webui-win32-x64@3.1.1'
-  - '@microsoft/webui@3.1.1'
+  - "@microsoft/webui-darwin-arm64@3.1.1"
+  - "@microsoft/webui-darwin-x64@3.1.1"
+  - "@microsoft/webui-framework@3.1.1"
+  - "@microsoft/webui-linux-arm64@3.1.1"
+  - "@microsoft/webui-linux-x64@3.1.1"
+  - "@microsoft/webui-delivery@3.1.1"
+  - "@microsoft/webui-win32-arm64@3.1.1"
+  - "@microsoft/webui-win32-x64@3.1.1"
+  - "@microsoft/webui@3.1.1"
   - immer@11.2.10
+  - hydro-js-integrations@2.2.3
+  - hydro-js@2.3.4

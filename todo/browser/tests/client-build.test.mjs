@@ -51,6 +51,7 @@ for (
     "solid",
     "preact",
     "lit",
+    "hydro-js",
   ]
 ) {
   test(`builds the production ${appId} browser entry`, async () => {

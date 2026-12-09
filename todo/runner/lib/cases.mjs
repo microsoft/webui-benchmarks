@@ -6,7 +6,7 @@ import { webuiReleaseVersion } from "../../shared/webui-dependency.mjs";
 export const OFFICIAL_MATRIX_ID = "official-ssr-matrix";
 export const HEADLINE_INPUT_POLICY = "request-timestamped-input";
 export const NATURAL_PAYLOAD_POLICY = "natural";
-export const OFFICIAL_CASE_COUNT = 15;
+export const OFFICIAL_CASE_COUNT = 16;
 
 export const PRODUCT_KINDS = Object.freeze({
   framework: "framework-server",
@@ -129,11 +129,11 @@ const COMPLETE_RENDERER_OVERRIDES = Object.freeze({
 });
 
 // Frameworks whose production servers already always publish one buffered
-// response (SvelteKit and Nuxt here) keep their progressive-suite labels
+// response (SvelteKit, Nuxt, and Hydro.js) keep their progressive-suite labels
 // unchanged in the complete suite too: there is no native streaming path to
 // collect, so `complete` and `progressive` measure the identical mechanism.
 const COMPLETE_STREAMING_UNCHANGED = Object.freeze(
-  new Set(["nuxt", "sveltekit"]),
+  new Set(["nuxt", "sveltekit", "hydro-js"]),
 );
 
 function applyResponseMode(benchmarkCase, responseMode) {
@@ -191,7 +191,7 @@ function frameworkCase({ appId, label, renderer, streaming, transport }) {
   });
 }
 
-function rendererCase({ appId, buildIds = [], label, renderer }) {
+function rendererCase({ appId, buildIds = [], label, renderer, streaming = "native" }) {
   return freezeCase({
     appId,
     buildIds,
@@ -202,7 +202,7 @@ function rendererCase({ appId, buildIds = [], label, renderer }) {
     renderer,
     runtimeId: "node",
     serverId: "node-http",
-    streaming: "native",
+    streaming,
     transport: NODE_HTTP_TRANSPORT,
   });
 }
@@ -346,11 +346,18 @@ function officialCases() {
       label: "Solid",
       renderer: "solid-js/web renderToStream",
     }),
+    rendererCase({
+      appId: "hydro-js",
+      buildIds: ["hydro-js"],
+      label: "Hydro.js",
+      renderer: "hydro-js-integrations compileSSR (AOT, DOM-free)",
+      streaming: "buffered",
+    }),
   ];
 }
 
 /**
- * Build the official 15-row matrix for one response-mode suite. Product
+ * Build the official 16-row matrix for one response-mode suite. Product
  * identity (case id, appId, productKind, transport, runtimeId, serverId)
  * never changes between suites: only the response contract (renderer label,
  * streaming label, and the launcher's `responseMode` hint consumed by

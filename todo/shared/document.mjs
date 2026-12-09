@@ -39,14 +39,14 @@ export function controlledDocument({
       ? `<script id="todo-bench-initial-state" type="application/json">${safeJson(state)}</script>`
       : "",
     `<script type="module" src="${clientPath}"></script>`,
-  ].join("");
-  if (fragment.trimStart().toLowerCase().startsWith("<!doctype html>")) {
+  ];
+  if (/^\s*<!doctype html>/i.test(fragment)) {
     const withMetadata = insertBeforeClosingTag(
       fragment,
       "head",
       `<meta name="todo-browser-app" content="${appId}">`,
     );
-    return insertBeforeClosingTag(withMetadata, "body", scripts);
+    return insertBeforeClosingTag(withMetadata, "body", scripts.join(""));
   }
   return [
     "<!doctype html>",
@@ -60,7 +60,7 @@ export function controlledDocument({
     "</head>",
     "<body>",
     `<div id="todo-browser-root">${fragment}</div>`,
-    scripts,
+    ...scripts,
     "</body>",
     "</html>",
   ].join("");

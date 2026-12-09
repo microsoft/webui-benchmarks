@@ -2,7 +2,7 @@
   "name": "@microsoft/webui-benchmarks",
   "version": "0.0.0",
   "private": true,
-  "description": "Canonical 15-row SSR and browser benchmark suite for WebUI and production framework peers.",
+  "description": "Canonical 16-row SSR and browser benchmark suite for WebUI and production framework peers.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -13,7 +13,8 @@
     "build": "node todo/runner/build.mjs",
     "build:todo": "node todo/runner/build.mjs",
     "test": "pnpm run test:javascript && pnpm run test:rust",
-    "test:javascript": "node --test --test-concurrency=1 scripts/tests/*.test.mjs todo/shared/*.test.mjs todo/apps/*/tests/*.test.mjs todo/servers/tests/*.test.mjs todo/runner/tests/*.test.mjs todo/browser/tests/*.test.mjs todo/demo/tests/*.test.mjs",
+    "test:javascript": "pnpm run test:hydro:types && node --test --test-concurrency=1 scripts/tests/*.test.mjs todo/shared/*.test.mjs todo/apps/*/tests/*.test.mjs todo/servers/tests/*.test.mjs todo/runner/tests/*.test.mjs todo/browser/tests/*.test.mjs todo/demo/tests/*.test.mjs",
+    "test:hydro:types": "tsc -p todo/apps/hydro-js/tsconfig.json",
     "test:rust": "cargo test --workspace --locked",
     "test:repository": "node --test scripts/tests/*.test.mjs",
     "test:todo:contract": "node --test todo/shared/*.test.mjs",
@@ -78,6 +79,8 @@
     "d3": "7.9.2",
     "d3-dsv": "3.0.2",
     "date-fns": "4.4.0",
+    "hydro-js": "2.3.4",
+    "hydro-js-integrations": "2.2.3",
     "immer": "11.2.10",
     "lit": "3.3.3",
     "minisearch": "7.2.0",
@@ -105,6 +108,7 @@
     "bun": "1.4.4",
     "esbuild": "0.28.2",
     "esbuild-plugin-solid": "0.6.0",
+    "happy-dom": "21.0.4",
     "typescript": "6.0.3",
     "vite": "8.3.7"
   }

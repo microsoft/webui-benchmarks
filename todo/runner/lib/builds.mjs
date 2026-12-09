@@ -162,6 +162,14 @@ const definitions = Object.freeze({
     display: "node todo/runner/build-renderer.mjs webui-fast",
     id: "webui-fast",
   }),
+  "hydro-js": Object.freeze({
+    args: [join("todo", "runner", "build-renderer.mjs"), "hydro-js"],
+    command: process.execPath,
+    cwd: BENCHMARK_ROOT,
+    dependsOn: Object.freeze([]),
+    display: "node todo/runner/build-renderer.mjs hydro-js",
+    id: "hydro-js",
+  }),
   preact: Object.freeze({
     args: [join("todo", "runner", "build-renderer.mjs"), "preact"],
     command: process.execPath,
@@ -313,6 +321,7 @@ const BUILD_ORDER = Object.freeze([
   "solid",
   "vue",
   "lit",
+  "hydro-js",
   "state-pool",
   "bun-serve",
   "rust-actix",

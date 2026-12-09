@@ -3,11 +3,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDemoHost } from "../host.mjs";
+import { buildDemoClients, createDemoHost } from "../host.mjs";
 
 function product(id, appId = "shared-app") {
   return Object.freeze({ appId, id, streaming: "buffered" });
 }
+
+test("the Hydro demo serves its client and lazy route assets", async () => {
+  const { assetsByApp } = await buildDemoClients({ appIds: ["hydro-js"] });
+  const assets = assetsByApp.get("hydro-js");
+  assert.ok(assets.has("/__browser/hydro-js.js"));
+  assert.ok(assets.has("/__browser/styles.css"));
+  assert.ok([...assets.keys()].some((path) => path.startsWith("/__browser/chunks/")));
+});
 
 test("the host deduplicates product and browser client startup", async () => {
   const builds = [];

@@ -5,6 +5,7 @@ import process from "node:process";
 import { isMainModule } from "../servers/lib/cli.mjs";
 
 const builders = Object.freeze({
+  "hydro-js": () => import("../apps/hydro-js/build.mjs"),
   lit: () => import("../apps/lit/build.mjs"),
   preact: () => import("../apps/preact/build.mjs"),
   react: () => import("../apps/react/build.mjs"),
@@ -34,7 +35,7 @@ if (isMainModule(import.meta.url)) {
   const appId = process.argv[2];
   if (appId === undefined || process.argv.length !== 3) {
     throw new Error(
-      "Usage: node build-renderer.mjs <lit|preact|react|react-tanstack|solid|vue|webui|webui-fast|webui-shadowdom>",
+      "Usage: node build-renderer.mjs <hydro-js|lit|preact|react|react-tanstack|solid|vue|webui|webui-fast|webui-shadowdom>",
     );
   }
   await buildRenderer(appId);

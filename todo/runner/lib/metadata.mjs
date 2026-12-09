@@ -255,6 +255,8 @@ export function collectFrameworkVersions() {
     "@solidjs/router",
     "@tanstack/react-router",
     "@vue/server-renderer",
+    "hydro-js",
+    "hydro-js-integrations",
     "preact",
     "preact-iso",
     "preact-render-to-string",
@@ -368,6 +370,7 @@ export async function assertBuildArtifacts(cases) {
     }
   }
   const rendererArtifacts = {
+    "hydro-js": resolve(TODO_ROOT, "apps", "hydro-js", "dist", "server.mjs"),
     solid: resolve(TODO_ROOT, "apps", "solid", "dist", "server.mjs"),
     webui: resolve(
       TODO_ROOT,

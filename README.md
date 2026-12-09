@@ -4,7 +4,7 @@
 # WebUI benchmarks
 
 This repository is the canonical home of the WebUI SSR framework benchmark
-suite. It compares fifteen equivalent routed workspace applications in one
+suite. It compares sixteen equivalent routed workspace applications in one
 official dynamic SSR matrix, with browser hydration, interaction, profiling,
 and correctness measurements alongside the runner. Generated reports are
 stored locally and are not tracked in Git.
@@ -32,6 +32,7 @@ and measurement methodology; this suite is not a universal framework ranking.
 | 13 | `react-tanstack` | React stream + TanStack Router `renderRouterToStream` | `node:http` |
 | 14 | `solid` | `solid-js/web` `renderToStream` | `node:http` |
 | 15 | `lit` | `@lit-labs/ssr` `RenderResultReadable` (declarative shadow DOM) | `node:http` |
+| 16 | `hydro-js` | `hydro-js-integrations` `compileSSR` (DOM-free AOT) | `node:http` |
 
 The WebUI rows isolate Light DOM across three runtime hosts, Shadow DOM on the
 canonical Rust host, and FAST V3 hydration. WebUI Shadow DOM, FAST V3, and Lit
@@ -46,6 +47,13 @@ React, Preact, Vue, Solid, and TanStack use their native stream renderers.
 Next.js and Astro stream through their production servers. The synchronous
 SvelteKit and Nuxt routes retain their production servers' buffered
 `Content-Length` responses rather than simulating application suspension.
+Hydro's compiled SSR produces a complete buffered response in both suites;
+its browser uses Hydro hydration and a History API router with lazy route imports.
+Both builds lower the same TSX to Hydro's native `h` factory: the SSR compiler
+emits a DOM-free server renderer, and the browser adopts it with `hydro-js/hydrate`.
+Work queue interactions re-render the sections whose immutable inputs changed;
+navigation still renders the full destination page.
+Run `pnpm run test:hydro:types` to type-check the Hydro TSX sources.
 
 Every browser product exposes the same three-page workspace:
 
@@ -262,7 +270,7 @@ pnpm run preview:all
 
 The command prints each HTTPS URL and keeps every server alive until Ctrl+C.
 
-Host all 26 demo products (13 applications × both response modes) behind a
+Host all 28 demo products (14 applications × both response modes) behind a
 single port, which is what the container image deploys:
 
 ```bash
@@ -278,7 +286,7 @@ process/context/page, and the shared interaction sequence.
 
 ## Response-mode suites
 
-The official 15-row product matrix is measured in two response-mode suites.
+The official 16-row product matrix is measured in two response-mode suites.
 Product identity (case id, app id, transport, runtime) never changes between
 them: only the response contract does. Every case exposes a `responseMode`
 field (`complete` or `progressive`), and reports never mix the two: a report's
@@ -301,7 +309,7 @@ requests/second, p95 latency, render CPU, response bytes, and memory.
   `render()` adapter -- the same complete-response API (`renderToString`,
   `renderRouterToString`, ...) they already shipped alongside `renderStream()`
   -- instead of collecting the native stream (`todo/servers/lib/contract.mjs`).
-- **SvelteKit and Nuxt** were already buffered in the progressive suite (their
+- **SvelteKit, Nuxt, and Hydro.js** are buffered in the progressive suite (their
   production adapters have no native streaming path), so both suites measure
   the identical mechanism for them.
 - **Next.js and Astro** own their entire production HTTP server; there is no
@@ -433,7 +441,7 @@ decomposition.
 └── todo/
     ├── apps/                   # WebUI and production framework apps
     ├── browser/                # Hydration and interaction measurements
-    ├── demo/                   # Single-container demo site for all 26 products
+    ├── demo/                   # Single-container demo site for all 28 products
     ├── profile/                # Rust profiling harness and methodology
     ├── runner/                 # Build graph, RPS runner, schema, reporting
     ├── servers/                # Node, Bun, and Rust/Actix servers

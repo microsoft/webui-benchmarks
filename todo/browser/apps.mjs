@@ -30,6 +30,21 @@ const HYDRATION_CLIENT_MODES = new Set([
 ]);
 
 const CLIENT_METADATA = Object.freeze({
+  "hydro-js": Object.freeze({
+    clientMode: "hydrate",
+    hydration: Object.freeze({
+      framework: "hydro-js/hydrate",
+      status: "supported",
+    }),
+    label: "Hydro.js",
+    lazyHydration: Object.freeze({
+      reason: "Hydro hydrates the work queue eagerly.",
+      status: "unavailable",
+    }),
+    readinessDefinition:
+      "Hydro hydrate has adopted the controlled SSR root and two animation frames have completed.",
+    router: "History API with lazy route imports",
+  }),
   webui: Object.freeze({
     clientMode: "interaction-hydrate",
     directRustBrowserServer: true,
@@ -292,6 +307,7 @@ export function frameworkVersionsForApp(appId, versions) {
     return versions.fullStack[appId];
   }
   const names = {
+    "hydro-js": ["hydro-js", "hydro-js-integrations"],
     preact: ["preact", "preact-iso", "preact-render-to-string"],
     react: ["react", "react-dom", "react-router"],
     "react-tanstack": [

@@ -24,6 +24,12 @@ const ALTERNATE_RUNTIME_HOSTS = Object.freeze(
  * application under `todo/apps/`; `family` groups the cards.
  */
 const PRESENTATION = Object.freeze({
+  "hydro-js": Object.freeze({
+    application: "hydro-js",
+    family: "Compiled",
+    summary:
+      "Hydro.js DOM-free AOT SSR with Hydro hydration and History API routing on the shared node:http transport.",
+  }),
   astro: Object.freeze({
     application: "astro",
     family: "Islands",
@@ -118,7 +124,7 @@ export const DEMO_RESPONSE_MODES = Object.freeze([
   RESPONSE_MODES.complete,
 ]);
 
-export const DEMO_APPLICATION_COUNT = 13;
+export const DEMO_APPLICATION_COUNT = 14;
 export const DEMO_PRODUCT_COUNT =
   DEMO_APPLICATION_COUNT * DEMO_RESPONSE_MODES.length;
 

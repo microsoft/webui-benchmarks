@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { isMainModule } from "../todo/servers/lib/cli.mjs";
+import { OFFICIAL_CASE_COUNT } from "../todo/runner/lib/cases.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const defaultCheckout = resolve(repositoryRoot, "..", "webui");
@@ -46,11 +47,11 @@ export function validateCampaignSummary(summary) {
     || benchmarks.responseModes.join(",") !== "complete,progressive"
     || !Array.isArray(benchmarks.metrics)
     || !Array.isArray(benchmarks.rows)
-    || benchmarks.rows.length !== 15
+    || benchmarks.rows.length !== OFFICIAL_CASE_COUNT
     || benchmarks.metrics.length !== 5
     || benchmarks.campaign?.status !== "official-uniform"
     || benchmarks.campaign?.uniformOfficialMatrix !== true
-    || benchmarks.campaign?.rowCount !== 15
+    || benchmarks.campaign?.rowCount !== OFFICIAL_CASE_COUNT
     || benchmarks.campaign?.matrixId !== "official-ssr-matrix"
     || !/^\d+\.\d+\.\d+$/u.test(
       benchmarks.campaign?.canonicalWebuiVersion ?? "",
@@ -79,7 +80,7 @@ export function validateCampaignSummary(summary) {
       !== JSON.stringify(benchmarks)
   ) {
     throw new Error(
-      "Benchmark summary must be a 15-row, five-metric complete/progressive official comparison",
+      `Benchmark summary must be a ${OFFICIAL_CASE_COUNT}-row, five-metric complete/progressive official comparison`,
     );
   }
   return benchmarks;

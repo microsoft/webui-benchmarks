@@ -25,7 +25,7 @@ function summary() {
         workingTreeDirty: false,
         fixtureDigest: "f".repeat(64),
         matrixId: "official-ssr-matrix",
-        rowCount: 15,
+        rowCount: 16,
         sourceCommit: "c".repeat(40),
         sourceDigest: "f".repeat(64),
         status: "official-uniform",
@@ -34,7 +34,7 @@ function summary() {
       metrics: Array.from({ length: 5 }, (_, index) => ({ id: index })),
       responseMode: "comparison",
       responseModes: ["complete", "progressive"],
-      rows: Array.from({ length: 15 }, (_, index) => ({ caseId: `${index}` })),
+      rows: Array.from({ length: 16 }, (_, index) => ({ caseId: `${index}` })),
     },
   };
 }
@@ -47,8 +47,8 @@ function inputSummary() {
   };
 }
 
-test("validates a 15-row official comparison", () => {
-  assert.equal(validateCampaignSummary(inputSummary()).campaign.rowCount, 15);
+test("validates a 16-row official comparison", () => {
+  assert.equal(validateCampaignSummary(inputSummary()).campaign.rowCount, 16);
 });
 
 test("rejects a summary with stale row count or response mode", () => {
@@ -56,7 +56,7 @@ test("rejects a summary with stale row count or response mode", () => {
   stale.benchmarks.rows.pop();
   assert.throws(
     () => validateCampaignSummary(stale),
-    /15-row, five-metric/u,
+    /16-row, five-metric/u,
   );
 });
 
@@ -80,7 +80,7 @@ test("copies only a validated summary into a sibling WebUI checkout", async (t) 
   await writeFile(input, '{"benchmarks":{"rows":[]}}');
   await assert.rejects(
     syncWebuiBenchmarkSummary({ checkoutPath: checkout, inputPath: input }),
-    /15-row, five-metric/u,
+    /16-row, five-metric/u,
   );
   assert.equal(await readFile(destination, "utf8"), contents);
 });
@@ -111,6 +111,6 @@ test("rejects invalid provenance and a stale serialized mirror", () => {
   ]) {
     const value = inputSummary();
     mutate(value);
-    assert.throws(() => validateCampaignSummary(value), /15-row, five-metric/u);
+    assert.throws(() => validateCampaignSummary(value), /16-row, five-metric/u);
   }
 });

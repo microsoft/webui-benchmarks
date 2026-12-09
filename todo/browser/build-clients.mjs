@@ -10,6 +10,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 
 const ENTRY_EXTENSIONS = Object.freeze({
+  "hydro-js": "mjs",
   lit: "mjs",
   preact: "mjs",
   react: "mjs",
@@ -56,6 +57,14 @@ function buildOptions(appId) {
     entryPoints: [resolve(here, "client", `${appId}.${extension}`)],
     external: [],
     format: "esm",
+    ...(appId === "hydro-js"
+      ? {
+          inject: [resolve(here, "../apps/hydro-js/jsx-factory.mjs")],
+          jsxFactory: "hydroElement",
+          jsxFragment: "hydroElement",
+          tsconfigRaw: { compilerOptions: { jsx: "react" } },
+        }
+      : {}),
     ...(appId === "react" || appId === "react-tanstack" || appId === "preact"
       ? {
           jsx: "automatic",
@@ -159,7 +168,7 @@ async function buildClient(appId) {
                   ([, metadata]) =>
                     Object.keys(metadata.inputs).some((inputPath) =>
                       basename(inputPath).startsWith(`${route}-`)
-                      || [".js", ".jsx", ".mjs", ".ts"].some((extension) =>
+                      || [".js", ".jsx", ".mjs", ".ts", ".tsx"].some((extension) =>
                         `/${inputPath.replaceAll("\\", "/")}`.endsWith(
                           `/${route}${extension}`,
                         )

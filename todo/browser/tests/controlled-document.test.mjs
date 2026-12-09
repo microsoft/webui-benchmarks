@@ -22,7 +22,7 @@ test("injects benchmark metadata and client into a complete SSR document", () =>
   const document = controlledDocument({
     ...options,
     fragment:
-      '<!doctype html><html><head><title>Todo</title></head><body><div id="todo-browser-root"></div></body></html>',
+      '\uFEFF \n<!DocType HTML><html><head><title>Todo</title></head><body><div id="todo-browser-root"></div></body></html>',
   });
   assert.equal(document.match(/<!doctype html>/giu)?.length, 1);
   assert.equal(document.match(/<html/giu)?.length, 1);

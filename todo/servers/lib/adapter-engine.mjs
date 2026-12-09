@@ -8,6 +8,7 @@ import { runtimeVersion } from "./runtime.mjs";
 import { createWebuiRouteController } from "./webui-engine.mjs";
 
 const adapterLoaders = Object.freeze({
+  "hydro-js": () => import("../../apps/hydro-js/adapter.mjs"),
   lit: () => import("../../apps/lit/adapter.mjs"),
   preact: () => import("../../apps/preact/adapter.mjs"),
   react: () => import("../../apps/react/adapter.mjs"),
