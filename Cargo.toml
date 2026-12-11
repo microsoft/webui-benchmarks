@@ -14,7 +14,7 @@ license = "MIT"
 repository = "https://github.com/microsoft/webui-benchmarks"
 
 [workspace.dependencies]
-actix-web = "=4.22.0"
+actix-web = { version = "=4.22.0", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "http2", "unicode", "compat", "ws"] }
 anyhow = "=1.0.105"
 bytes = "=1.12.2"
 futures-core = "=0.3.34"
