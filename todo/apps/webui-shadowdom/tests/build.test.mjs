@@ -31,4 +31,6 @@ test("builds a distinct Shadow DOM protocol from the shared WebUI source", async
   assert.ok(!lightBuild.cssFiles.includes("todo-app.css"));
   assert.ok(shadow.cssFiles.includes("todo-app.css"));
   assert.ok(shadow.cssFiles.length > lightBuild.cssFiles.length);
+  const appShellCss = shadow.cssFiles[shadow.cssFiles.indexOf("app-shell.css") + 1];
+  assert.equal(appShellCss.includes("\n"), false, "Shadow DOM CSS should be minified");
 });

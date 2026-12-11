@@ -122,6 +122,7 @@ export function build() {
       css: "link",
       dom: "shadow",
       entry: "index.html",
+      minify: true,
       plugin: "webui",
     });
     await Promise.all([

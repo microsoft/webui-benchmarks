@@ -39,8 +39,10 @@ export function build() {
       appDir: generatedSourcePath,
       assetBase: "/__browser/light/",
       css: "link",
+      cssBundle: true,
       dom: "light",
       entry: "index.html",
+      minify: true,
       plugin: "webui",
     });
     await mkdir(dirname(browserStylesPath), { recursive: true });
