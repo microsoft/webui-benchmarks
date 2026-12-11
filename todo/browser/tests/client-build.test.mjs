@@ -176,7 +176,7 @@ test("builds exact hydratable Solid browser SSR for every state", async () => {
   assert.match(renderer.bootstrap, /window\._\$HY/u);
   for (const state of TODO_STATE_VARIANTS) {
     const html = renderer.render(state);
-    assert.match(html, /\sdata-hk="[^"]+"/u);
+    assert.match(html, /\s_hk=[^\s>]+/u);
     assertValidObservation(collectHtmlObservation(html), state);
   }
 });

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { hydrate } from "solid-js/web";
+import { hydrate } from "@solidjs/web";
 import {
   WorkspaceApp,
   loadInitialWorkspaceRoute,

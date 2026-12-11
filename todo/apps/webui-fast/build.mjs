@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { build as buildProtocol } from "@microsoft/webui";
+import { build as buildProtocol } from "@microsoft/webui/build.js";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,10 +55,11 @@ export function build() {
     );
     const result = buildProtocol({
       appDir: generatedSourcePath,
+      assetBase: "/__browser/fast/",
       css: "link",
-      cssPublicBase: "/__browser/fast",
       dom: "shadow",
       entry: "index.html",
+      minify: true,
       plugin: "fast-v3",
     });
     await Promise.all([

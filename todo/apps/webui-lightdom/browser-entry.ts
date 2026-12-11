@@ -66,9 +66,9 @@ const activate = (): Promise<void> => {
   activation ??= Promise.all([
     import("./component-definitions.js"),
     import("@microsoft/webui-delivery/router.js"),
-  ]).then(async ([, { WebUIRouter }]) => {
+  ]).then(async ([, { WebUIRouter, navigationCache }]) => {
     const router = new WebUIRouter();
-    router.start({ loaders, preload });
+    router.start({ cache: navigationCache(), loaders, preload });
     await waitForHydrated();
   });
   return activation;

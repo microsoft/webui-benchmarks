@@ -5,20 +5,21 @@ import {
   generateHydrationScript,
   renderToStream,
   renderToString,
-} from "solid-js/web";
+} from "@solidjs/web";
 import { PassThrough, Readable } from "node:stream";
 import { ActivityPage } from "./components/activity-page.jsx";
 import { SettingsPage } from "./components/settings-page.jsx";
-import { TodoApp } from "./components/todo-app.jsx";
-import { WorkspaceShell } from "./components/workspace-shell.jsx";
+import { WorkspaceApp } from "./components/workspace-app.jsx";
 
 function workspace(state, requestPath) {
-  const page = requestPath === "/activity"
-    ? <ActivityPage state={state} />
-    : requestPath === "/settings"
-      ? <SettingsPage state={state} />
-      : <TodoApp state={state} />;
-  return <WorkspaceShell>{page}</WorkspaceShell>;
+  return (
+    <WorkspaceApp
+      activityPage={requestPath === "/activity" ? ActivityPage : undefined}
+      settingsPage={requestPath === "/settings" ? SettingsPage : undefined}
+      state={state}
+      url={requestPath}
+    />
+  );
 }
 
 export function renderTodo(state, requestPath = "/dynamic") {

@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal } from "solid-js";
 import {
   filterActivity,
   markActivityRead,
@@ -12,7 +12,12 @@ export function ActivityPage(props) {
   const [current, setCurrent] = createSignal(props.state);
   const [routeReady, setRouteReady] = createSignal(false);
   const activity = () => current().activity;
-  onMount(() => setRouteReady(true));
+  createEffect(
+    () => undefined,
+    () => {
+      setRouteReady(true);
+    },
+  );
 
   return (
     <main
@@ -40,7 +45,7 @@ export function ActivityPage(props) {
         <For each={activity().filters}>
           {(filter) => (
             <button
-              aria-pressed={filter.active}
+              aria-pressed={String(filter.active)}
               class="activity-filter"
               data-action="activity-filter"
               data-filter={filter.id}
@@ -64,7 +69,7 @@ export function ActivityPage(props) {
               hidden={!event.visible}
             >
               <button
-                aria-expanded={event.expanded}
+                aria-expanded={String(event.expanded)}
                 class="activity-event__toggle"
                 data-action="activity-expand"
                 data-event-id={event.id}

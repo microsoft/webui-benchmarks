@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { createSignal, onMount } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { publishHydrated } from "../../../shared/hydration.mjs";
 import {
   clearCompletedTodos,
@@ -19,9 +19,12 @@ import { WorkspaceIntelligence } from "./workspace-intelligence.jsx";
 
 export function TodoApp(props) {
   const [current, setCurrent] = createSignal(props.state);
-  onMount(() => {
-    publishHydrated("solid");
-  });
+  createEffect(
+    () => undefined,
+    () => {
+      publishHydrated("solid");
+    },
+  );
   return (
     <todo-app
       data-component="todo-app"

@@ -68,7 +68,7 @@ const PRESENTATION = Object.freeze({
   solid: Object.freeze({
     application: "solid",
     family: "Signals",
-    summary: "solid-js/web with Solid Router on the shared node:http transport.",
+    summary: "@solidjs/web with Solid Router on the shared node:http transport.",
   }),
   sveltekit: Object.freeze({
     application: "sveltekit",

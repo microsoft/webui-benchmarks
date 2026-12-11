@@ -2,10 +2,10 @@
 // Licensed under the MIT license.
 
 import { build as buildBundle } from "esbuild";
-import { solidPlugin } from "esbuild-plugin-solid";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { solidCompilerPlugin } from "./solid-compiler-plugin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outputDirectory = resolve(here, "dist");
@@ -30,8 +30,10 @@ export function build() {
       external: [
         "@solidjs/router",
         "@solidjs/router/*",
+        "@solidjs/web",
+        "@solidjs/web/*",
         "solid-js",
-        "solid-js/web",
+        "solid-js/*",
       ],
       format: "esm",
       legalComments: "none",
@@ -39,7 +41,7 @@ export function build() {
       outfile: artifactPath,
       platform: "node",
       plugins: [
-        solidPlugin({ solid: { generate: "ssr", hydratable: true } }),
+        solidCompilerPlugin({ generate: "ssr", hydratable: true }),
       ],
       target: "node26",
     });
@@ -62,7 +64,7 @@ export function buildBrowser() {
         outfile: browserArtifactPath,
         platform: "browser",
         plugins: [
-          solidPlugin({ solid: { generate: "dom", hydratable: true } }),
+          solidCompilerPlugin({ generate: "dom", hydratable: true }),
         ],
         target: "es2022",
       });

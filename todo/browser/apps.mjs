@@ -122,7 +122,7 @@ const CLIENT_METADATA = Object.freeze({
     }),
     clientMode: "hydrate",
     hydration: Object.freeze({
-      framework: "solid-js/web hydrate",
+      framework: "@solidjs/web hydrate",
       status: "supported",
     }),
     label: "Solid",
@@ -300,7 +300,7 @@ export function frameworkVersionsForApp(appId, versions) {
       "@tanstack/react-router",
     ],
     lit: ["lit", "@lit-labs/ssr", "@lit-labs/ssr-client", "@lit-labs/router"],
-    solid: ["solid-js", "@solidjs/router"],
+    solid: ["solid-js", "@solidjs/web", "@solidjs/router"],
     vue: ["vue", "vue-router", "@vue/server-renderer"],
   }[appId];
   if (appId === "webui") {

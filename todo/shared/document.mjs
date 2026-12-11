@@ -34,7 +34,6 @@ export function controlledDocument({
   }
 
   const scripts = [
-    bootstrap,
     initialStateSource === "browser-wrapper"
       ? `<script id="todo-bench-initial-state" type="application/json">${safeJson(state)}</script>`
       : "",
@@ -44,7 +43,7 @@ export function controlledDocument({
     const withMetadata = insertBeforeClosingTag(
       fragment,
       "head",
-      `<meta name="todo-browser-app" content="${appId}">`,
+      `<meta name="todo-browser-app" content="${appId}">${bootstrap}`,
     );
     return insertBeforeClosingTag(withMetadata, "body", scripts);
   }
@@ -57,6 +56,7 @@ export function controlledDocument({
     `<meta name="todo-browser-app" content="${appId}">`,
     "<title>Dynamic browser outcome · SSR Todo Benchmark</title>",
     '<link rel="stylesheet" href="/__browser/styles.css">',
+    bootstrap,
     "</head>",
     "<body>",
     `<div id="todo-browser-root">${fragment}</div>`,
@@ -111,13 +111,13 @@ function controlledDocumentStreamParts({
     `<meta name="todo-browser-app" content="${appId}">`,
     "<title>Dynamic browser outcome · SSR Todo Benchmark</title>",
     '<link rel="stylesheet" href="/__browser/styles.css">',
+    bootstrap,
     "</head>",
     "<body>",
     '<div id="todo-browser-root">',
   ].join("");
   const suffix = [
     "</div>",
-    bootstrap,
     `<script id="todo-bench-initial-state" type="application/json">${
       safeJson(state)
     }</script>`,

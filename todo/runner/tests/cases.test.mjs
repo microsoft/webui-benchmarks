@@ -141,7 +141,7 @@ test("metadata separates the product SSR renderer from its transport", () => {
       "preact-render-to-string renderToReadableStream",
       "react-dom/server renderToReadableStream",
       "react-dom/server stream + @tanstack/react-router renderRouterToStream",
-      "solid-js/web renderToStream",
+      "@solidjs/web renderToStream",
     ],
   );
   assert.ok(renderers.every(({ streaming }) => streaming === "native"));

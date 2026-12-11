@@ -23,6 +23,8 @@ test("builds a distinct FAST V3 protocol for the shared todo contract", async ()
   assert.match(html, /data-action="workspace-search"/u);
   assert.match(html, /\sdata-fe="/u);
   assert.equal(fast.cssFiles.length, 34);
+  const appShellCss = fast.cssFiles[fast.cssFiles.indexOf("app-shell.css") + 1];
+  assert.equal(appShellCss.includes("\n"), false, "FAST V3 CSS should be minified");
 });
 
 test("defines a FASTElement class for every component", async () => {

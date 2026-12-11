@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { build as buildProtocol } from "@microsoft/webui";
+import { build as buildProtocol } from "@microsoft/webui/build.js";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,7 +70,7 @@ async function writeCssFiles(cssFiles) {
 }
 
 export function build() {
-  buildPromise ??= buildLightDom().then(async ({ projectionManifestPath }) => {
+  buildPromise ??= buildLightDom().then(async () => {
     await rm(generatedSourcePath, { force: true, recursive: true });
     await mkdir(outputPath, { recursive: true });
     await cp(
@@ -118,12 +118,12 @@ export function build() {
     );
     const result = buildProtocol({
       appDir: generatedSourcePath,
+      assetBase: "/__browser/shadow/",
       css: "link",
-      cssPublicBase: "/__browser/shadow",
       dom: "shadow",
       entry: "index.html",
+      minify: true,
       plugin: "webui",
-      projectionManifests: [projectionManifestPath],
     });
     await Promise.all([
       writeFile(protocolPath, result.protocol),

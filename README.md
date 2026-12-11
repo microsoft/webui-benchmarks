@@ -30,7 +30,7 @@ and measurement methodology; this suite is not a universal framework ranking.
 | 11 | `preact` | `preact-render-to-string` `renderToReadableStream` | `node:http` |
 | 12 | `react` | `react-dom/server` `renderToReadableStream` | `node:http` |
 | 13 | `react-tanstack` | React stream + TanStack Router `renderRouterToStream` | `node:http` |
-| 14 | `solid` | `solid-js/web` `renderToStream` | `node:http` |
+| 14 | `solid` | `@solidjs/web` `renderToStream` | `node:http` |
 | 15 | `lit` | `@lit-labs/ssr` `RenderResultReadable` (declarative shadow DOM) | `node:http` |
 
 The WebUI rows isolate Light DOM across three runtime hosts, Shadow DOM on the
@@ -72,13 +72,14 @@ to a toy comparison.
 
 ## Reproducible setup
 
-The official runtime pins are Node `26.12.0`, Bun `1.4.4`,
-Rust `1.99.1`, and pnpm `12.14.0`. These use stable releases, not prereleases;
+The official runtime pins are Node `26.12.0`, Bun `1.4.5`,
+Rust `1.100.1`, and pnpm `12.29.0`. These use stable releases, not prereleases;
 Node uses the current stable release rather than the older LTS line.
 Application libraries, routers, adapters, shared workload dependencies, build
 and test tools, and Rust crates are pinned exactly in their manifests.
 TypeScript uses the latest compatible 6.x release (`6.0.3`) across the suite:
-SvelteKit 3 requires the JavaScript compiler API removed in TypeScript 7.
+SvelteKit 3 requires the JavaScript compiler API removed in TypeScript 7.0
+(its peer range is `^6.0.0 || ^7.1.0`, and TypeScript 7.1 is not yet stable).
 
 Install the pinned Node and Rust toolchains before running the commands below.
 Bun is installed as a workspace dependency; the runner resolves that copy.
@@ -87,7 +88,7 @@ On Linux, Playwright may also require system packages: use
 browser campaign runs headed Chromium and requires a working graphical display.
 
 ```bash
-npm install --global pnpm@12.14.0
+npm install --global pnpm@12.29.0
 pnpm install --frozen-lockfile
 pnpm exec playwright install chromium
 pnpm run verify:runtimes
@@ -106,9 +107,9 @@ with the new versions.
 
 ## WebUI dependency strategy
 
-The canonical manifests benchmark the released WebUI `3.1.1` npm packages
-and `microsoft-webui-handler` crate. WebUI Router is pinned to its latest
-published release, `3.0.5`. The package lock, Cargo lock, report
+The canonical manifests benchmark the released WebUI `3.5.1` npm packages
+(`@microsoft/webui`, `@microsoft/webui-framework`, `@microsoft/webui-delivery`)
+and `microsoft-webui-handler` crate. The package lock, Cargo lock, report
 metadata, and fixture digest retain the exact resolved dependency evidence.
 
 Use source-link mode for the fastest development loop. It builds WebUI,
@@ -130,7 +131,7 @@ refreshed explicitly with `pnpm run webui:sync`.
 Use `--ref` instead of `--path` to create an untracked shallow checkout:
 
 ```bash
-pnpm run webui:local -- --ref v3.1.1
+pnpm run webui:local -- --ref v3.5.1
 pnpm run build
 ```
 
@@ -334,7 +335,7 @@ workload in the progressive suite: an above-the-fold shell/workbench that
 renders immediately, with the below-the-fold todo list resolving later through
 a shared, configured async readiness delay, driven for WebUI by its
 resumable `StreamingSession` boundary API. The canonical WebUI dependency
-(`@microsoft/webui@3.1.1`; see `todo/runner/lib/cases.mjs`'s
+(`@microsoft/webui@3.5.1`; see `todo/runner/lib/cases.mjs`'s
 `ASYNC_DATA_BOUNDARY_CAPABILITY`) exposes that API, but the dedicated workload
 is not implemented yet. This gap is disclosed as metadata
 (`status: "available-pending-benchmark-implementation"`) and the progressive

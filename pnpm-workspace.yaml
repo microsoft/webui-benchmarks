@@ -5,9 +5,6 @@ packages:
   - .
   - todo/apps/*
 
-overrides:
-  babel-preset-solid: 1.9.16
-
 allowBuilds:
   '@microsoft/webui': true
   bun: true
@@ -15,13 +12,18 @@ allowBuilds:
   sharp: true
 
 minimumReleaseAgeExclude:
-  - '@microsoft/webui-darwin-arm64@3.1.1'
-  - '@microsoft/webui-darwin-x64@3.1.1'
-  - '@microsoft/webui-framework@3.1.1'
-  - '@microsoft/webui-linux-arm64@3.1.1'
-  - '@microsoft/webui-linux-x64@3.1.1'
-  - '@microsoft/webui-delivery@3.1.1'
-  - '@microsoft/webui-win32-arm64@3.1.1'
-  - '@microsoft/webui-win32-x64@3.1.1'
-  - '@microsoft/webui@3.1.1'
-  - immer@11.2.10
+  - '@microsoft/webui-darwin-arm64@3.5.1'
+  - '@microsoft/webui-darwin-x64@3.5.1'
+  - '@microsoft/webui-framework@3.5.1'
+  - '@microsoft/webui-linux-arm64@3.5.1'
+  - '@microsoft/webui-linux-x64@3.5.1'
+  - '@microsoft/webui-delivery@3.5.1'
+  - '@microsoft/webui-win32-arm64@3.5.1'
+  - '@microsoft/webui-win32-x64@3.5.1'
+  - '@microsoft/webui@3.5.1'
+  - '@astrojs/vite-plugin-astro@0.1.6'
+  - '@playwright/test@1.66.0'
+  - astro@7.5.1
+  - playwright-core@1.66.0
+  - playwright@1.66.0
+  - vue-router@5.7.1

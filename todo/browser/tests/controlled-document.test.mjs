@@ -66,6 +66,9 @@ test("wraps fragment-only renderers in the controlled browser document", () => {
     /<div id="todo-browser-root"><todo-app id="todo-browser-root"><\/todo-app><\/div>/u,
   );
   assert.match(document, /<link rel="stylesheet" href="\/__browser\/styles\.css">/u);
+  assert.ok(
+    document.indexOf(options.bootstrap) < document.indexOf("</head>"),
+  );
 });
 
 test("streams fragment renderers between the controlled shell and state", async () => {
@@ -88,6 +91,9 @@ test("streams fragment renderers between the controlled shell and state", async 
   assert.match(document, /id="todo-bench-initial-state"/u);
   assert.match(document, /\\u003c\/script>/u);
   assert.match(document, /\/__browser\/react\.js/u);
+  assert.ok(
+    document.indexOf(options.bootstrap) < document.indexOf("</head>"),
+  );
   assert.equal(
     Buffer.byteLength(document) - Buffer.byteLength("<todo-app></todo-app>"),
     controlledDocumentWrapperBytes(options),
