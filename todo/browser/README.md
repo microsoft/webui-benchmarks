@@ -29,6 +29,16 @@ node todo\browser\cli.mjs --quick --apps vue,react,next
 # Launch all built production apps for manual testing; Ctrl+C stops all.
 pnpm run preview:all
 
+# Verify 100% pixel-perfect visual parity against a live demo gateway
+# (compares every hosted product across 24 pages/tabs/filters/states to WebUI Light DOM).
+pnpm run verify:visual -- --url http://127.0.0.1:8080
+
+# Prove baseline 0-pixel determinism before a full visual parity run.
+pnpm run verify:visual -- --url http://127.0.0.1:8080 --self-check
+
+# Focused visual parity debug run on selected apps/states.
+pnpm run verify:visual -- --url http://127.0.0.1:8080 --apps webui-shadowdom,react --states work,activity
+
 # Focused tests, including real Chromium interaction and React/Solid smoke coverage.
 $tests = Get-ChildItem todo\browser\tests\*.test.mjs
 node --test $tests.FullName
