@@ -96,7 +96,7 @@ export function WorkspaceIntelligence(props) {
             <For each={model().viewOptions}>
               {(option) => (
                 <button
-                  aria-pressed={option.active}
+                  aria-pressed={String(option.active)}
                   data-action="workspace-view"
                   data-view={option.id}
                   onClick={() =>

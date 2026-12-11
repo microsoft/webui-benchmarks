@@ -2,10 +2,10 @@
 // Licensed under the MIT license.
 
 import { build as buildBundle } from "esbuild";
-import { solidPlugin } from "esbuild-plugin-solid";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, relative, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { solidCompilerPlugin } from "../apps/solid/solid-compiler-plugin.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -71,7 +71,7 @@ function buildOptions(appId) {
     platform: "browser",
     plugins: [
       ...(appId === "solid"
-        ? [solidPlugin({ solid: { generate: "dom", hydratable: true } })]
+        ? [solidCompilerPlugin({ generate: "dom", hydratable: true })]
         : []),
     ],
     sourcemap: false,

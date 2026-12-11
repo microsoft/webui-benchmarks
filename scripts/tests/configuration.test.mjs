@@ -33,15 +33,16 @@ test("benchmark dependencies use exact stable versions and matching renderers", 
     assert.match(version, /^\d+\.\d+\.\d+$/u, name);
   }
   assert.equal(dependencies.react, dependencies["react-dom"]);
+  assert.equal(dependencies["solid-js"], dependencies["@solidjs/web"]);
   assert.equal(dependencies.vue, dependencies["@vue/server-renderer"]);
   assert.equal(dependencies.vue, dependencies["@vue/compiler-sfc"]);
   assert.equal(
     dependencies["@microsoft/webui"],
     dependencies["@microsoft/webui-framework"],
   );
-  assert.match(
+  assert.equal(
+    dependencies["@microsoft/webui"],
     dependencies["@microsoft/webui-delivery"],
-    /^\d+\.\d+\.\d+$/u,
   );
 });
 

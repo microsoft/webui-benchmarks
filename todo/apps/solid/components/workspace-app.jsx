@@ -1,17 +1,21 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { Route, Router } from "@solidjs/router";
-import { Suspense, lazy } from "solid-js";
+import { createRouter } from "@solidjs/router";
+import { Loading, createContext, lazy, useContext } from "solid-js";
 import { TodoApp } from "./todo-app.jsx";
 import { WorkspaceShell } from "./workspace-shell.jsx";
 
-const ActivityPage = lazy(() => import("./activity-page.jsx").then(
-  (module) => ({ default: module.ActivityPage }),
-));
-const SettingsPage = lazy(() => import("./settings-page.jsx").then(
-  (module) => ({ default: module.SettingsPage }),
-));
+const WorkspaceContext = createContext();
+
+const ActivityPage = lazy(
+  () => import("./activity-page.jsx"),
+  { export: "ActivityPage" },
+);
+const SettingsPage = lazy(
+  () => import("./settings-page.jsx"),
+  { export: "SettingsPage" },
+);
 
 export async function loadInitialWorkspaceRoute(pathname) {
   if (pathname === "/activity") {
@@ -25,33 +29,51 @@ export async function loadInitialWorkspaceRoute(pathname) {
   return {};
 }
 
-export function WorkspaceApp(props) {
-  const WorkRoute = () => <TodoApp state={props.state} />;
-  const ActivityRoute = () => {
-    if (props.activityPage !== undefined) {
-      return <props.activityPage state={props.state} />;
-    }
-    return (
-      <Suspense>
-        <ActivityPage state={props.state} />
-      </Suspense>
-    );
-  };
-  const SettingsRoute = () => {
-    if (props.settingsPage !== undefined) {
-      return <props.settingsPage state={props.state} />;
-    }
-    return (
-      <Suspense>
-        <SettingsPage state={props.state} />
-      </Suspense>
-    );
-  };
+const WorkRoute = () => {
+  const workspace = useContext(WorkspaceContext);
+  return <TodoApp state={workspace.state} />;
+};
+
+const ActivityRoute = () => {
+  const workspace = useContext(WorkspaceContext);
+  if (workspace.activityPage !== undefined) {
+    return <workspace.activityPage state={workspace.state} />;
+  }
   return (
-    <Router root={WorkspaceShell} url={props.url}>
-      <Route path={["/", "/dynamic", "/cached"]} component={WorkRoute} />
-      <Route path="/activity" component={ActivityRoute} />
-      <Route path="/settings" component={SettingsRoute} />
-    </Router>
+    <Loading>
+      <ActivityPage state={workspace.state} />
+    </Loading>
+  );
+};
+
+const SettingsRoute = () => {
+  const workspace = useContext(WorkspaceContext);
+  if (workspace.settingsPage !== undefined) {
+    return <workspace.settingsPage state={workspace.state} />;
+  }
+  return (
+    <Loading>
+      <SettingsPage state={workspace.state} />
+    </Loading>
+  );
+};
+
+const routes = [
+  { path: ["/", "/dynamic", "/cached"], component: WorkRoute },
+  { path: "/activity", component: ActivityRoute },
+  { path: "/settings", component: SettingsRoute },
+];
+
+const Router = createRouter({ routes });
+
+export function WorkspaceApp(props) {
+  return (
+    <WorkspaceContext value={props}>
+      <Router url={props.url}>
+        {(routeProps) => (
+          <WorkspaceShell>{routeProps.children}</WorkspaceShell>
+        )}
+      </Router>
+    </WorkspaceContext>
   );
 }

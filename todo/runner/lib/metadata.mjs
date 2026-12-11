@@ -253,6 +253,7 @@ export function collectFrameworkVersions() {
     "@microsoft/fast-element",
     "@microsoft/webui-delivery",
     "@solidjs/router",
+    "@solidjs/web",
     "@tanstack/react-router",
     "@vue/server-renderer",
     "preact",

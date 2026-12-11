@@ -8,24 +8,24 @@ resolver = "2"
 [workspace.package]
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.99.1"
+rust-version = "1.100.1"
 authors = ["Microsoft Edge"]
 license = "MIT"
 repository = "https://github.com/microsoft/webui-benchmarks"
 
 [workspace.dependencies]
-actix-web = "=4.17.0"
-anyhow = "=1.0.104"
-bytes = "=1.12.1"
+actix-web = "=4.22.0"
+anyhow = "=1.0.105"
+bytes = "=1.12.2"
 futures-core = "=0.3.34"
 mimalloc = "=0.1.52"
-rcgen = "=0.14.10"
-rustls = "=0.23.46"
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+rcgen = "=0.14.12"
+rustls = "=0.23.49"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 time = { version = "=0.3.55", features = ["local-offset", "formatting", "macros"] }
-tokio = { version = "=1.54.0", features = ["rt", "sync", "time"] }
-microsoft-webui-handler = "=3.1.1"
+tokio = { version = "=1.54.1", features = ["rt", "sync", "time"] }
+microsoft-webui-handler = "=3.5.1"
 
 [workspace.lints.clippy]
 perf = { level = "deny", priority = -1 }

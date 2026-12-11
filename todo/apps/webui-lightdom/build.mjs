@@ -1,9 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { build as buildProtocol } from "@microsoft/webui";
-import { esbuildProjection } from "@microsoft/webui/projection.js";
-import { build as buildBundle } from "esbuild";
+import { build as buildProtocol } from "@microsoft/webui/build.js";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +10,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const sourcePath = resolve(here, "src");
 const outputPath = resolve(here, "dist");
 const generatedSourcePath = resolve(outputPath, "src");
-const projectionBundlePath = resolve(outputPath, "projection-client.js");
-const projectionManifestPath = resolve(outputPath, "webui-projection.json");
 const protocolPath = resolve(outputPath, "protocol.bin");
 const browserStylesPath = resolve(outputPath, "browser", "styles.css");
 const linkedStylesPath = resolve(outputPath, "browser", "light");
@@ -39,34 +35,13 @@ export function build() {
     mkdir(outputPath, { recursive: true }),
   ]).then(async ([css]) => {
     await cp(sourcePath, generatedSourcePath, { recursive: true });
-    await buildBundle({
-      absWorkingDir: here,
-      banner: {
-        js: "// Copyright (c) Microsoft Corporation.\n// Licensed under the MIT license.",
-      },
-      bundle: true,
-      define: {
-        __WEBUI_DEV__: "false",
-      },
-      entryPoints: ["projection-components.ts"],
-      format: "esm",
-      legalComments: "none",
-      minify: true,
-      outfile: projectionBundlePath,
-      platform: "browser",
-      plugins: [
-        esbuildProjection({ manifest: projectionManifestPath }),
-      ],
-      target: "chrome120",
-    });
     const result = buildProtocol({
       appDir: generatedSourcePath,
+      assetBase: "/__browser/light/",
       css: "link",
-      cssPublicBase: "/__browser/light",
       dom: "light",
       entry: "index.html",
       plugin: "webui",
-      projectionManifests: [projectionManifestPath],
     });
     await mkdir(dirname(browserStylesPath), { recursive: true });
     await Promise.all([
@@ -77,7 +52,6 @@ export function build() {
     return {
       css,
       cssFiles: result.cssFiles,
-      projectionManifestPath,
       protocol: result.protocol,
       protocolPath,
     };

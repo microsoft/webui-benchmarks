@@ -12,7 +12,7 @@
 
 # The Rust toolchain is pinned by `rust-toolchain.toml`; taking it from the
 # official image keeps the build reproducible and offline-friendly.
-FROM rust:1.99.1-bookworm AS rust
+FROM rust:1.100.1-bookworm AS rust
 
 FROM node:26.12.0-bookworm AS builder
 
@@ -37,7 +37,7 @@ COPY todo/apps/nuxt/package.json todo/apps/nuxt/
 COPY todo/apps/sveltekit/package.json todo/apps/sveltekit/
 COPY todo/apps/webui-fast/package.json todo/apps/webui-fast/
 COPY todo/apps/webui-shadowdom/package.json todo/apps/webui-shadowdom/
-RUN npm install --global pnpm@12.14.0 && pnpm install --frozen-lockfile
+RUN npm install --global pnpm@12.29.0 && pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm run build

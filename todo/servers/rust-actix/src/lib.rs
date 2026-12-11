@@ -595,10 +595,14 @@ pub fn local_http2_tls_config() -> Result<rustls::ServerConfig> {
         .context("Failed to generate benchmark TLS certificate")?;
     let key = rustls::pki_types::PrivateKeyDer::try_from(key_pair.serialize_der())
         .map_err(|error| anyhow::anyhow!("Failed to serialize benchmark TLS key: {error}"))?;
-    let mut config = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![certificate.der().clone()], key)
-        .context("Failed to build benchmark TLS configuration")?;
+    let mut config = rustls::ServerConfig::builder_with_provider(
+        std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider()),
+    )
+    .with_safe_default_protocol_versions()
+    .context("Failed to configure benchmark TLS protocol versions")?
+    .with_no_client_auth()
+    .with_single_cert(vec![certificate.der().clone()], key)
+    .context("Failed to build benchmark TLS configuration")?;
     config.alpn_protocols = vec![b"h2".to_vec()];
     Ok(config)
 }

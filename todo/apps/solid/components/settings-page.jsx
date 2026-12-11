@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { For, createSignal, onMount } from "solid-js";
+import { For, createEffect, createSignal } from "solid-js";
 import {
   saveSettings,
   selectDensity,
@@ -12,7 +12,12 @@ export function SettingsPage(props) {
   const [current, setCurrent] = createSignal(props.state);
   const [routeReady, setRouteReady] = createSignal(false);
   const settings = () => current().settings;
-  onMount(() => setRouteReady(true));
+  createEffect(
+    () => undefined,
+    () => {
+      setRouteReady(true);
+    },
+  );
 
   return (
     <main
@@ -36,7 +41,7 @@ export function SettingsPage(props) {
           <For each={settings().densityOptions}>
             {(option) => (
               <button
-                aria-pressed={option.selected}
+                aria-pressed={String(option.selected)}
                 data-action="setting-density"
                 data-density={option.id}
                 onClick={() =>

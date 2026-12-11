@@ -109,7 +109,7 @@ const COMPLETE_RENDERER_OVERRIDES = Object.freeze({
     renderer:
       "react-dom/server renderToString + @tanstack/react-router renderRouterToString",
   },
-  solid: { renderer: "solid-js/web renderToString" },
+  solid: { renderer: "@solidjs/web renderToString" },
   vue: { renderer: "@vue/server-renderer renderToString" },
   "webui-bun-serve": {
     renderer:
@@ -344,7 +344,7 @@ function officialCases() {
       appId: "solid",
       buildIds: ["solid"],
       label: "Solid",
-      renderer: "solid-js/web renderToStream",
+      renderer: "@solidjs/web renderToStream",
     }),
   ];
 }
