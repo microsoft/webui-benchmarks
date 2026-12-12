@@ -311,7 +311,10 @@ function makeChunk(type, data) {
   return Buffer.concat([lengthBytes, typeBytes, data, crcBytes]);
 }
 
-export function encodePng({ data, height, width }) {
+export function encodePng(
+  { data, height, width },
+  { compressionLevel = 6 } = {},
+) {
   if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) {
     throw new RangeError(`Invalid PNG dimensions: ${width}x${height}`);
   }
@@ -343,7 +346,7 @@ export function encodePng({ data, height, width }) {
     source.copy(filtered, rowOffset + 1, y * stride, (y + 1) * stride);
   }
 
-  const compressed = deflateSync(filtered, { level: 6 });
+  const compressed = deflateSync(filtered, { level: compressionLevel });
   return Buffer.concat([
     PNG_SIGNATURE,
     makeChunk("IHDR", ihdr),
@@ -352,46 +355,43 @@ export function encodePng({ data, height, width }) {
   ]);
 }
 
-export function comparePngBuffers(
-  baselineInput,
-  actualInput,
-  { generateDiff = true, threshold = 0 } = {},
+function asBufferView(bytes) {
+  return Buffer.isBuffer(bytes)
+    ? bytes
+    : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+export function compareRgbaImages(
+  baseline,
+  actual,
+  { compressionLevel = 6, generateDiff = true, threshold = 0 } = {},
 ) {
   if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255) {
     throw new RangeError(
       `threshold must be an integer between 0 and 255, received ${threshold}`,
     );
   }
-  const baselineBuffer = Buffer.isBuffer(baselineInput)
-    ? baselineInput
-    : Buffer.from(baselineInput);
-  const actualBuffer = Buffer.isBuffer(actualInput)
-    ? actualInput
-    : Buffer.from(actualInput);
 
-  if (baselineBuffer.equals(actualBuffer)) {
-    const dimensions = readPngDimensions(baselineBuffer);
+  const dimensionMismatch =
+    baseline.width !== actual.width || baseline.height !== actual.height;
+  if (!dimensionMismatch && asBufferView(baseline.data).equals(asBufferView(actual.data))) {
     return {
-      actualDimensions: { ...dimensions },
-      baselineDimensions: { ...dimensions },
+      actualDimensions: { height: actual.height, width: actual.width },
+      baselineDimensions: { height: baseline.height, width: baseline.width },
       boundingBox: null,
       diffPercent: 0,
       diffPixels: 0,
       diffPng: null,
       dimensionMismatch: false,
-      exactByteMatch: true,
-      height: dimensions.height,
+      exactByteMatch: false,
+      height: baseline.height,
       match: true,
       maxChannelDelta: 0,
-      totalPixels: dimensions.width * dimensions.height,
-      width: dimensions.width,
+      totalPixels: baseline.width * baseline.height,
+      width: baseline.width,
     };
   }
 
-  const baseline = decodePng(baselineBuffer);
-  const actual = decodePng(actualBuffer);
-  const dimensionMismatch =
-    baseline.width !== actual.width || baseline.height !== actual.height;
   const width = Math.max(baseline.width, actual.width);
   const height = Math.max(baseline.height, actual.height);
   const totalPixels = width * height;
@@ -475,7 +475,7 @@ export function comparePngBuffers(
       }
     : null;
   const diffPng = !match && diffData !== null
-    ? encodePng({ data: diffData, height, width })
+    ? encodePng({ data: diffData, height, width }, { compressionLevel })
     : null;
 
   return {
@@ -493,4 +493,47 @@ export function comparePngBuffers(
     totalPixels,
     width,
   };
+}
+
+export function comparePngBuffers(
+  baselineInput,
+  actualInput,
+  { compressionLevel = 6, generateDiff = true, threshold = 0 } = {},
+) {
+  if (!Number.isInteger(threshold) || threshold < 0 || threshold > 255) {
+    throw new RangeError(
+      `threshold must be an integer between 0 and 255, received ${threshold}`,
+    );
+  }
+  const baselineBuffer = Buffer.isBuffer(baselineInput)
+    ? baselineInput
+    : Buffer.from(baselineInput);
+  const actualBuffer = Buffer.isBuffer(actualInput)
+    ? actualInput
+    : Buffer.from(actualInput);
+
+  if (baselineBuffer.equals(actualBuffer)) {
+    const dimensions = readPngDimensions(baselineBuffer);
+    return {
+      actualDimensions: { ...dimensions },
+      baselineDimensions: { ...dimensions },
+      boundingBox: null,
+      diffPercent: 0,
+      diffPixels: 0,
+      diffPng: null,
+      dimensionMismatch: false,
+      exactByteMatch: true,
+      height: dimensions.height,
+      match: true,
+      maxChannelDelta: 0,
+      totalPixels: dimensions.width * dimensions.height,
+      width: dimensions.width,
+    };
+  }
+
+  return compareRgbaImages(
+    decodePng(baselineBuffer),
+    decodePng(actualBuffer),
+    { compressionLevel, generateDiff, threshold },
+  );
 }

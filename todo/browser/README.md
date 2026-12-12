@@ -30,8 +30,11 @@ node todo\browser\cli.mjs --quick --apps vue,react,next
 pnpm run preview:all
 
 # Verify 100% pixel-perfect visual parity against a live demo gateway
-# (compares every hosted product across 24 pages/tabs/filters/states to WebUI Light DOM).
+# (auto-scales Chromium workers to CPU count; compares every hosted product across 24 states).
 pnpm run verify:visual -- --url http://127.0.0.1:8080
+
+# Run the exact self-contained PR CI gate (boots demo gateway, runs baseline self-check + all 25 products, stops gateway).
+pnpm run verify:visual:ci
 
 # Prove baseline 0-pixel determinism before a full visual parity run.
 pnpm run verify:visual -- --url http://127.0.0.1:8080 --self-check

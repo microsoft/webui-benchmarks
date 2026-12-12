@@ -10,6 +10,7 @@ import test from "node:test";
 import { deflateSync } from "node:zlib";
 import {
   comparePngBuffers,
+  compareRgbaImages,
   decodePng,
   encodePng,
   readPngDimensions,
@@ -18,15 +19,20 @@ import {
   DEFAULT_BASELINE_PRODUCT_ID,
   DEFAULT_URL,
   VISUAL_PARITY_STATES,
+  browserPoolSize,
+  compareCapturedShots,
+  defaultConcurrency,
   parseVariantFromResponse,
   parseVisualParityOptions,
   selectVisualParityProducts,
   selectVisualParityStates,
+  tilesMatchByteForByte,
 } from "../visual-parity.mjs";
 import {
   buildVisualParityReport,
   formatVisualParitySummary,
   renderVisualParityHtmlReport,
+  renderVisualParityMarkdownSummary,
 } from "../visual-parity-report.mjs";
 
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -252,15 +258,37 @@ test("png-diff rejects corrupted PNG buffers", () => {
 });
 
 test("parseVisualParityOptions parses defaults and CLI flags cleanly", () => {
-  const defaults = parseVisualParityOptions([]);
+  const defaults = parseVisualParityOptions([], { cpuCount: 8 });
   assert.equal(defaults.url, DEFAULT_URL);
   assert.equal(defaults.baseline, DEFAULT_BASELINE_PRODUCT_ID);
+  assert.equal(defaults.concurrency, 8);
   assert.equal(defaults.fullPage, true);
   assert.equal(defaults.threshold, 0);
   assert.equal(defaults.mode, "all");
   assert.equal(defaults.targetVariant, 1);
   assert.equal(defaults.normalizeTimestamps, true);
+  assert.equal(defaults.startDemo, false);
+  assert.equal(defaults.includeSelfCheck, false);
+  assert.equal(defaults.githubSummary, false);
+  assert.equal(defaults.summaryFile, null);
   assert.deepEqual(defaults.viewport, { height: 900, width: 1280 });
+
+  assert.equal(defaultConcurrency(1), 1);
+  assert.equal(defaultConcurrency(4), 4);
+  assert.equal(defaultConcurrency(24), 16);
+  assert.equal(browserPoolSize(1), 1);
+  assert.equal(browserPoolSize(4), 2);
+  assert.equal(browserPoolSize(16), 6);
+
+  const autoParsed = parseVisualParityOptions(
+    ["--concurrency", "auto", "--start-demo", "--include-self-check", "--github-summary", "--summary-file", "out/summary.md"],
+    { cpuCount: 12 },
+  );
+  assert.equal(autoParsed.concurrency, 12);
+  assert.equal(autoParsed.startDemo, true);
+  assert.equal(autoParsed.includeSelfCheck, true);
+  assert.equal(autoParsed.githubSummary, true);
+  assert.equal(autoParsed.summaryFile, "out/summary.md");
 
   const parsed = parseVisualParityOptions([
     "--",
@@ -333,6 +361,15 @@ test("selectVisualParityProducts and selectVisualParityStates filter accurately"
   assert.equal(selfOnly.targets.length, 1);
   assert.equal(selfOnly.targets[0].isSelfCheck, true);
   assert.equal(selfOnly.targets[0].product.id, "webui-rust-actix--progressive");
+
+  const withSelf = selectVisualParityProducts(registry, parseVisualParityOptions(["--include-self-check"]));
+  assert.equal(withSelf.targets.length, 5);
+  assert.equal(withSelf.targets[0].isSelfCheck, true);
+  assert.equal(withSelf.targets[0].product.id, "webui-rust-actix--progressive");
+  assert.deepEqual(
+    withSelf.targets.slice(1).map((t) => t.product.id),
+    ["webui-rust-actix--complete", "react--progressive", "react--complete", "lit--progressive"],
+  );
 
   const filtered = selectVisualParityProducts(
     registry,
@@ -461,4 +498,69 @@ test("visual-parity-report summarizes results and renders interactive HTML", () 
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
+
+  const md = renderVisualParityMarkdownSummary(report);
+  assert.match(md, /Visual Parity Gate: FAIL/u);
+  assert.match(md, /react--progressive/u);
+  assert.match(md, /vue--progressive/u);
+  assert.match(md, /Full 2 × 2 Visual Parity Matrix/u);
+  assert.match(md, /visual-parity-report/u);
+});
+
+test("compareRgbaImages and compareCapturedShots fast-path identical tiles and catch 1px diffs", () => {
+  const tileData = solidRgba(4, 2, [10, 20, 30, 255]);
+  const tilePng = encodePng({ data: tileData, height: 2, width: 4 }, { compressionLevel: 1 });
+  const baseShot = {
+    dimensions: { height: 4, width: 4 },
+    png: null,
+    rgba: null,
+    tiles: [
+      { dstY: 0, png: tilePng, rowCount: 2, srcStartY: 0 },
+      { dstY: 2, png: tilePng, rowCount: 2, srcStartY: 0 },
+    ],
+  };
+  const sameShot = {
+    dimensions: { height: 4, width: 4 },
+    png: null,
+    rgba: null,
+    tiles: [
+      { dstY: 0, png: Buffer.from(tilePng), rowCount: 2, srcStartY: 0 },
+      { dstY: 2, png: Buffer.from(tilePng), rowCount: 2, srcStartY: 0 },
+    ],
+  };
+
+  assert.equal(tilesMatchByteForByte(baseShot, sameShot), true);
+  const fastMatch = compareCapturedShots(baseShot, sameShot);
+  assert.equal(fastMatch.match, true);
+  assert.equal(fastMatch.exactByteMatch, true);
+  assert.equal(fastMatch.diffPixels, 0);
+  assert.equal(baseShot.rgba, null, "fast path must not decode baseline tiles");
+
+  const mutated = new Uint8Array(tileData);
+  mutated[4] = 11; // 1 LSB difference at (1, 0) in second tile -> (1, 2) in stitched image
+  const diffTilePng = encodePng({ data: mutated, height: 2, width: 4 }, { compressionLevel: 1 });
+  const diffShot = {
+    dimensions: { height: 4, width: 4 },
+    png: null,
+    rgba: null,
+    tiles: [
+      { dstY: 0, png: Buffer.from(tilePng), rowCount: 2, srcStartY: 0 },
+      { dstY: 2, png: diffTilePng, rowCount: 2, srcStartY: 0 },
+    ],
+  };
+  assert.equal(tilesMatchByteForByte(baseShot, diffShot), false);
+  const diffRes = compareCapturedShots(baseShot, diffShot);
+  assert.equal(diffRes.match, false);
+  assert.equal(diffRes.diffPixels, 1);
+  assert.equal(diffRes.maxChannelDelta, 1);
+  assert.deepEqual(diffRes.boundingBox, { height: 1, width: 1, x: 1, y: 2 });
+  assert.ok(Buffer.isBuffer(diffRes.actualPng));
+  assert.ok(Buffer.isBuffer(diffRes.diffPng));
+
+  const rgbaEq = compareRgbaImages(
+    { data: tileData, height: 2, width: 4 },
+    { data: new Uint8Array(tileData), height: 2, width: 4 },
+  );
+  assert.equal(rgbaEq.match, true);
+  assert.equal(rgbaEq.diffPixels, 0);
 });

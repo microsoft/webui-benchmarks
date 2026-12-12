@@ -2,13 +2,15 @@
 // Licensed under the MIT license.
 
 import { chromium } from "@playwright/test";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { runDemo } from "../demo/cli.mjs";
 import { isMainModule } from "../servers/lib/cli.mjs";
 import { STATE_VARIANT_COUNT } from "../shared/contract.mjs";
 import {
-  comparePngBuffers,
+  compareRgbaImages,
   decodePng,
   encodePng,
   readPngDimensions,
@@ -17,6 +19,7 @@ import {
   buildVisualParityReport,
   formatVisualParitySummary,
   renderVisualParityHtmlReport,
+  renderVisualParityMarkdownSummary,
 } from "./visual-parity-report.mjs";
 
 export const DEFAULT_URL = "http://127.0.0.1:8080";
@@ -24,6 +27,21 @@ export const DEFAULT_BASELINE_PRODUCT_ID = "webui-rust-actix--progressive";
 export const DEFAULT_VIEWPORT = Object.freeze({ height: 900, width: 1280 });
 export const DEFAULT_OUT_DIR = "results/visual-parity";
 export const CANONICAL_TIMESTAMP = "2026-01-01T00:00:00.000000Z";
+export const MAX_CONCURRENCY = 32;
+
+export function defaultConcurrency(cpuCount = availableParallelism()) {
+  if (!Number.isFinite(cpuCount) || cpuCount < 1) {
+    return 1;
+  }
+  return Math.max(1, Math.min(Math.floor(cpuCount), 16));
+}
+
+export function browserPoolSize(workerCount) {
+  if (!Number.isFinite(workerCount) || workerCount <= 1) {
+    return 1;
+  }
+  return Math.min(Math.floor(workerCount), Math.max(1, Math.ceil(workerCount / 3)));
+}
 
 const CHROMIUM_ARGS = Object.freeze([
   "--disable-accelerated-2d-canvas",
@@ -239,22 +257,29 @@ function normalizeBaseUrl(rawUrl) {
   return parsed.toString().replace(/\/+$/u, "");
 }
 
-export function parseVisualParityOptions(argv) {
+export function parseVisualParityOptions(
+  argv,
+  { cpuCount = availableParallelism() } = {},
+) {
   const options = {
     appFilters: [],
     baseline: DEFAULT_BASELINE_PRODUCT_ID,
-    concurrency: 2,
+    concurrency: defaultConcurrency(cpuCount),
     embedImages: false,
     fullPage: true,
+    githubSummary: false,
     headless: true,
     help: false,
+    includeSelfCheck: false,
     json: false,
     mode: "all",
     normalizeTimestamps: true,
     outDir: DEFAULT_OUT_DIR,
     productFilters: [],
     selfCheck: false,
+    startDemo: false,
     stateFilters: [],
+    summaryFile: null,
     targetVariant: 1,
     threshold: 0,
     timeoutMs: 15_000,
@@ -315,11 +340,18 @@ export function parseVisualParityOptions(argv) {
     } else if (option === "--no-full-page") {
       options.fullPage = false;
     } else if (option === "--concurrency") {
-      const parsed = Number(nextValue(argv, index, option));
-      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 16) {
-        throw new Error("--concurrency must be an integer between 1 and 16");
+      const raw = nextValue(argv, index, option).trim().toLowerCase();
+      if (raw === "auto") {
+        options.concurrency = defaultConcurrency(cpuCount);
+      } else {
+        const parsed = Number(raw);
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_CONCURRENCY) {
+          throw new Error(
+            `--concurrency must be 'auto' or an integer between 1 and ${MAX_CONCURRENCY}`,
+          );
+        }
+        options.concurrency = parsed;
       }
-      options.concurrency = parsed;
       index += 1;
     } else if (option === "--out" || option === "--output") {
       options.outDir = nextValue(argv, index, option);
@@ -357,6 +389,15 @@ export function parseVisualParityOptions(argv) {
       options.normalizeTimestamps = false;
     } else if (option === "--self-check") {
       options.selfCheck = true;
+    } else if (option === "--include-self-check") {
+      options.includeSelfCheck = true;
+    } else if (option === "--start-demo") {
+      options.startDemo = true;
+    } else if (option === "--github-summary") {
+      options.githubSummary = true;
+    } else if (option === "--summary-file") {
+      options.summaryFile = nextValue(argv, index, option);
+      index += 1;
     } else if (option === "--embed-images") {
       options.embedImages = true;
     } else if (option === "--headed") {
@@ -417,7 +458,7 @@ export function selectVisualParityProducts(products, options) {
   const hasExplicitFilters =
     options.productFilters.length > 0 || options.appFilters.length > 0;
 
-  if (options.selfCheck && !hasExplicitFilters) {
+  if (options.selfCheck && !options.includeSelfCheck && !hasExplicitFilters) {
     return {
       baseline,
       targets: [{ isSelfCheck: true, product: baseline }],
@@ -449,7 +490,7 @@ export function selectVisualParityProducts(products, options) {
   const appFilterSet = new Set(options.appFilters);
 
   const selected = [];
-  if (options.selfCheck) {
+  if (options.selfCheck || options.includeSelfCheck) {
     selected.push({ isSelfCheck: true, product: baseline });
   }
 
@@ -468,7 +509,11 @@ export function selectVisualParityProducts(products, options) {
       continue;
     }
     if (product.id === baseline.id) {
-      if (productFilterSet.has(baseline.id) && !options.selfCheck) {
+      if (
+        productFilterSet.has(baseline.id)
+        && !options.selfCheck
+        && !options.includeSelfCheck
+      ) {
         selected.push({ isSelfCheck: true, product });
       }
       continue;
@@ -743,45 +788,141 @@ async function readRenderedVariant(page, routeKind) {
   }, routeKind);
 }
 
-async function captureStitchedFullPage(page, { stickyClearance, totalHeight, viewportHeight, viewportWidth }) {
-  const stitched = new Uint8Array(viewportWidth * totalHeight * 4);
-  const copySlice = (tileRgba, srcY, dstY, rowCount) => {
-    const rowBytes = viewportWidth * 4;
-    for (let row = 0; row < rowCount; row += 1) {
-      const srcStart = (srcY + row) * rowBytes;
-      const dstStart = (dstY + row) * rowBytes;
-      stitched.set(tileRgba.subarray(srcStart, srcStart + rowBytes), dstStart);
+export function stitchTilesToRgba({ height, tiles, width }) {
+  const stitched = new Uint8Array(width * height * 4);
+  const rowBytes = width * 4;
+  for (const tile of tiles) {
+    const decoded = decodePng(tile.png);
+    for (let row = 0; row < tile.rowCount; row += 1) {
+      const srcStart = (tile.srcStartY + row) * rowBytes;
+      const dstStart = (tile.dstY + row) * rowBytes;
+      stitched.set(decoded.data.subarray(srcStart, srcStart + rowBytes), dstStart);
     }
-  };
-  const waitFrames = async (count = 2) => {
-    await page.evaluate(
-      (n) =>
-        new Promise((resolveFrame) => {
-          let remaining = n;
-          const tick = () => {
-            remaining -= 1;
-            if (remaining <= 0) resolveFrame();
-            else requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-        }),
-      count,
-    );
-  };
+  }
+  return { data: stitched, height, width };
+}
 
-  // Tile 0 from top (y = 0)
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await waitFrames(3);
-  const firstTile = decodePng(
-    await page.screenshot({
-      animations: "disabled",
-      caret: "hide",
-      fullPage: false,
-      type: "png",
-    }),
-  );
-  const firstRows = Math.min(firstTile.height, totalHeight);
-  copySlice(firstTile.data, 0, 0, firstRows);
+export function tilesMatchByteForByte(baseShot, actualShot) {
+  if (
+    !Array.isArray(baseShot?.tiles)
+    || !Array.isArray(actualShot?.tiles)
+    || baseShot.dimensions.width !== actualShot.dimensions.width
+    || baseShot.dimensions.height !== actualShot.dimensions.height
+    || baseShot.tiles.length !== actualShot.tiles.length
+  ) {
+    return false;
+  }
+  for (let i = 0; i < baseShot.tiles.length; i += 1) {
+    const a = baseShot.tiles[i];
+    const b = actualShot.tiles[i];
+    if (
+      a.srcStartY !== b.srcStartY
+      || a.dstY !== b.dstY
+      || a.rowCount !== b.rowCount
+      || !a.png.equals(b.png)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function compareCapturedShots(baseShot, actualShot, { threshold = 0 } = {}) {
+  if (tilesMatchByteForByte(baseShot, actualShot)) {
+    const dimensions = { ...baseShot.dimensions };
+    return {
+      actualDimensions: dimensions,
+      actualPng: null,
+      baselineDimensions: { ...dimensions },
+      boundingBox: null,
+      diffPercent: 0,
+      diffPixels: 0,
+      diffPng: null,
+      dimensionMismatch: false,
+      exactByteMatch: true,
+      height: dimensions.height,
+      match: true,
+      maxChannelDelta: 0,
+      totalPixels: dimensions.width * dimensions.height,
+      width: dimensions.width,
+    };
+  }
+
+  if (
+    baseShot.png !== null
+    && actualShot.png !== null
+    && baseShot.png.equals(actualShot.png)
+  ) {
+    const dimensions = { ...baseShot.dimensions };
+    return {
+      actualDimensions: dimensions,
+      actualPng: null,
+      baselineDimensions: { ...dimensions },
+      boundingBox: null,
+      diffPercent: 0,
+      diffPixels: 0,
+      diffPng: null,
+      dimensionMismatch: false,
+      exactByteMatch: true,
+      height: dimensions.height,
+      match: true,
+      maxChannelDelta: 0,
+      totalPixels: dimensions.width * dimensions.height,
+      width: dimensions.width,
+    };
+  }
+
+  const baseRgba = baseShot.rgba
+    ?? (baseShot.rgba = Array.isArray(baseShot.tiles)
+      ? stitchTilesToRgba({
+          height: baseShot.dimensions.height,
+          tiles: baseShot.tiles,
+          width: baseShot.dimensions.width,
+        })
+      : decodePng(baseShot.png));
+
+  const actualRgba = Array.isArray(actualShot.tiles)
+    ? stitchTilesToRgba({
+        height: actualShot.dimensions.height,
+        tiles: actualShot.tiles,
+        width: actualShot.dimensions.width,
+      })
+    : decodePng(actualShot.png);
+
+  const diff = compareRgbaImages(baseRgba, actualRgba, {
+    compressionLevel: 1,
+    generateDiff: true,
+    threshold,
+  });
+
+  const actualPng = !diff.match
+    ? (actualShot.png ?? encodePng(actualRgba, { compressionLevel: 1 }))
+    : null;
+
+  return {
+    ...diff,
+    actualPng,
+  };
+}
+
+async function captureStitchedTiles(
+  page,
+  { stickyClearance, totalHeight, viewportHeight, viewportWidth },
+) {
+  const tiles = [];
+
+  await page.evaluate(async () => {
+    window.scrollTo(0, 0);
+    await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
+  });
+  const firstPng = await page.screenshot({
+    animations: "disabled",
+    caret: "hide",
+    fullPage: false,
+    type: "png",
+  });
+  const firstRows = Math.min(viewportHeight, totalHeight);
+  tiles.push({ dstY: 0, png: firstPng, rowCount: firstRows, srcStartY: 0 });
 
   let nextY = firstRows;
   const maxScroll = Math.max(0, totalHeight - viewportHeight);
@@ -789,31 +930,39 @@ async function captureStitchedFullPage(page, { stickyClearance, totalHeight, vie
 
   while (nextY < totalHeight) {
     const desiredScrollY = Math.min(Math.max(0, nextY - cropTop), maxScroll);
-    await page.evaluate((targetY) => window.scrollTo(0, targetY), desiredScrollY);
-    await waitFrames(3);
-    const actualScrollY = await page.evaluate(() => Math.round(window.scrollY));
-    const tile = decodePng(
-      await page.screenshot({
-        animations: "disabled",
-        caret: "hide",
-        fullPage: false,
-        type: "png",
-      }),
-    );
+    const actualScrollY = await page.evaluate(async (targetY) => {
+      window.scrollTo(0, targetY);
+      await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
+      return Math.round(window.scrollY);
+    }, desiredScrollY);
+    const png = await page.screenshot({
+      animations: "disabled",
+      caret: "hide",
+      fullPage: false,
+      type: "png",
+    });
     const srcStartY = Math.max(0, nextY - actualScrollY);
-    const availableRows = Math.min(tile.height - srcStartY, totalHeight - nextY);
-    if (availableRows <= 0) {
+    const rowCount = Math.min(viewportHeight - srcStartY, totalHeight - nextY);
+    if (rowCount <= 0) {
       break;
     }
-    copySlice(tile.data, srcStartY, nextY, availableRows);
-    nextY += availableRows;
+    tiles.push({ dstY: nextY, png, rowCount, srcStartY });
+    nextY += rowCount;
   }
 
   await page.evaluate(() => window.scrollTo(0, 0));
-  return encodePng({ data: stitched, height: totalHeight, width: viewportWidth });
+  return {
+    dimensions: { height: totalHeight, width: viewportWidth },
+    png: null,
+    rgba: null,
+    tiles,
+  };
 }
 
-async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
+async function captureCleanScreenshot(
+  page,
+  { forcePreScroll = true, fullPage, normalizeTimestamps },
+) {
   await page.evaluate(async () => {
     if (document.fonts && typeof document.fonts.ready?.then === "function") {
       await document.fonts.ready;
@@ -832,19 +981,21 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
     }
   });
 
-  // When a page uses CSS `content-visibility: auto` (e.g. WebUI's w-render="lazy"),
-  // Chromium's captureBeyondViewport skips painting offscreen rows. Scroll through the
-  // document first so every lazy row lays out to its real intrinsic height, then capture
-  // via viewport-scrolled tile stitching so all 100 rows are actually painted and compared.
+  // When a page uses CSS `content-visibility: auto` (e.g. WebUI's w-render="lazy")
+  // or viewport-deferred hydration (Vue/Nuxt `hydrateOnVisible`), scroll through
+  // the document before timestamp normalization so offscreen rows hydrate and
+  // settle to their real heights before stitched tile capture.
   const layoutMeta = fullPage
-    ? await page.evaluate(async () => {
+    ? await page.evaluate(async (mustScroll) => {
         const all = globalThis.__VISUAL_PARITY_QUERY_ALL__("*");
-        let hasLazyContentVisibility = false;
+        let hasUnmeasuredLazy = false;
         let stickyBottom = 0;
         for (const el of all) {
           const style = getComputedStyle(el);
           if (style.contentVisibility === "auto") {
-            hasLazyContentVisibility = true;
+            if (!mustScroll && el.getBoundingClientRect().height >= 287) {
+              hasUnmeasuredLazy = true;
+            }
           }
           if (style.position === "sticky") {
             const rect = el.getBoundingClientRect();
@@ -854,30 +1005,30 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
           }
         }
         if (
-          document.documentElement.scrollWidth <= window.innerWidth
+          (mustScroll || hasUnmeasuredLazy)
+          && document.documentElement.scrollWidth <= window.innerWidth
           && document.documentElement.scrollHeight > window.innerHeight
         ) {
           const step = Math.max(200, window.innerHeight - 160);
-          const nextFrames = () =>
-            new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const oneFrame = () =>
+            new Promise((r) => requestAnimationFrame(r));
           for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
             window.scrollTo(0, y);
-            await nextFrames();
+            await oneFrame();
           }
           window.scrollTo(0, document.documentElement.scrollHeight);
-          await nextFrames();
+          await oneFrame();
           window.scrollTo(0, 0);
-          await nextFrames();
+          await oneFrame();
         }
         return {
-          hasLazyContentVisibility,
           scrollHeight: document.documentElement.scrollHeight,
           scrollWidth: document.documentElement.scrollWidth,
           stickyClearance: stickyBottom > 0 ? stickyBottom + 88 : 0,
           viewportHeight: window.innerHeight,
           viewportWidth: window.innerWidth,
         };
-      })
+      }, forcePreScroll)
     : null;
 
   let normalizedCount = 0;
@@ -915,16 +1066,7 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
     await page.evaluate(
       () =>
         new Promise((resolveFrame) => {
-          let remaining = 4;
-          const tick = () => {
-            remaining -= 1;
-            if (remaining <= 0) {
-              resolveFrame();
-            } else {
-              requestAnimationFrame(tick);
-            }
-          };
-          requestAnimationFrame(tick);
+          requestAnimationFrame(() => requestAnimationFrame(resolveFrame));
         }),
     );
     const useStitched =
@@ -932,20 +1074,28 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
       && layoutMeta !== null
       && layoutMeta.scrollWidth <= layoutMeta.viewportWidth
       && layoutMeta.scrollHeight > layoutMeta.viewportHeight;
-    const png = useStitched
-      ? await captureStitchedFullPage(page, {
-          stickyClearance: layoutMeta.stickyClearance,
-          totalHeight: layoutMeta.scrollHeight,
-          viewportHeight: layoutMeta.viewportHeight,
-          viewportWidth: layoutMeta.viewportWidth,
-        })
-      : await page.screenshot({
-          animations: "disabled",
-          caret: "hide",
-          fullPage,
-          type: "png",
-        });
-    return { normalizedTimestamps: normalizedCount, png };
+    if (useStitched) {
+      const stitched = await captureStitchedTiles(page, {
+        stickyClearance: layoutMeta.stickyClearance,
+        totalHeight: layoutMeta.scrollHeight,
+        viewportHeight: layoutMeta.viewportHeight,
+        viewportWidth: layoutMeta.viewportWidth,
+      });
+      return { ...stitched, normalizedTimestamps: normalizedCount };
+    }
+    const png = await page.screenshot({
+      animations: "disabled",
+      caret: "hide",
+      fullPage,
+      type: "png",
+    });
+    return {
+      dimensions: readPngDimensions(png),
+      normalizedTimestamps: normalizedCount,
+      png,
+      rgba: null,
+      tiles: null,
+    };
   } finally {
     if (normalizeTimestamps) {
       await page.evaluate(() => {
@@ -1104,18 +1254,48 @@ export async function captureProductStates({
     }
   });
 
+  const PRE_SCROLL_STATES = new Set([
+    "01-work-initial",
+    "10-todos-filter-pending",
+    "11-todos-filter-completed",
+    "12-todos-filter-all",
+    "14-todos-clear-completed",
+    "21-work-return",
+    "24-direct-cached",
+  ]);
+  const NON_LAZY_STATES = new Set([
+    "15-activity-initial",
+    "16-activity-filter-deployment",
+    "17-activity-expand-detail",
+    "18-activity-mark-read",
+    "19-settings-initial",
+    "20-settings-configured",
+    "22-direct-activity",
+    "23-direct-settings",
+  ]);
+  let workRouteScrolled = false;
+
   const maybeCapture = async (stateId, variant = null) => {
     if (!wanted.has(stateId)) {
       return;
     }
+    const isNonLazy = NON_LAZY_STATES.has(stateId);
+    const forcePreScroll = !isNonLazy
+      && (!workRouteScrolled || PRE_SCROLL_STATES.has(stateId));
     const shot = await captureCleanScreenshot(page, {
+      forcePreScroll,
       fullPage,
       normalizeTimestamps,
     });
+    if (!isNonLazy) {
+      workRouteScrolled = true;
+    }
     captures.set(stateId, {
-      dimensions: readPngDimensions(shot.png),
+      dimensions: shot.dimensions,
       normalizedTimestamps: shot.normalizedTimestamps,
       png: shot.png,
+      rgba: shot.rgba,
+      tiles: shot.tiles,
       variant,
     });
   };
@@ -1879,14 +2059,14 @@ async function runPool(items, concurrency, worker) {
   let nextIndex = 0;
   const workerCount = Math.min(concurrency, items.length);
   await Promise.all(
-    Array.from({ length: workerCount }, async () => {
+    Array.from({ length: workerCount }, async (_, workerIndex) => {
       while (true) {
         const index = nextIndex;
         nextIndex += 1;
         if (index >= items.length) {
           return;
         }
-        results[index] = await worker(items[index], index);
+        results[index] = await worker(items[index], index, workerIndex);
       }
     }),
   );
@@ -1899,20 +2079,25 @@ function sanitizeSegment(value) {
 
 export async function runVisualParity(optionsInput = {}) {
   const startedAt = performance.now();
+  const cpuCount = availableParallelism();
   const options = {
     appFilters: [],
     baseline: DEFAULT_BASELINE_PRODUCT_ID,
-    concurrency: 2,
+    concurrency: defaultConcurrency(cpuCount),
     embedImages: false,
     fullPage: true,
+    githubSummary: false,
     headless: true,
+    includeSelfCheck: false,
     mode: "all",
     normalizeTimestamps: true,
     outDir: DEFAULT_OUT_DIR,
     productFilters: [],
     progress: () => {},
     selfCheck: false,
+    startDemo: false,
     stateFilters: [],
+    summaryFile: null,
     targetVariant: 1,
     threshold: 0,
     timeoutMs: 15_000,
@@ -1921,30 +2106,64 @@ export async function runVisualParity(optionsInput = {}) {
     ...optionsInput,
   };
 
-  const baseUrl = normalizeBaseUrl(options.url);
-  const selectedStates = selectVisualParityStates(options.stateFilters);
-  const stateIds = selectedStates.map((state) => state.id);
-  const allProducts = await fetchHostedProducts(baseUrl);
-  const { baseline, targets } = selectVisualParityProducts(allProducts, options);
-
-  const outDir = resolve(options.outDir);
-  await rm(outDir, { force: true, recursive: true });
-  const baselineDir = join(outDir, "baseline");
-  await mkdir(baselineDir, { recursive: true });
-
-  options.progress(
-    `Capturing baseline ${baseline.id} (${selectedStates.length} states, ${options.viewport.width}x${options.viewport.height}, fullPage=${options.fullPage})...`,
-  );
-
-  const browser = await chromium.launch({
-    args: [...CHROMIUM_ARGS],
-    headless: options.headless,
-  });
+  let managedDemo = null;
+  let browsers = [];
 
   try {
+    let baseUrl = normalizeBaseUrl(options.url);
+    if (options.startDemo) {
+      const demoConcurrency = Math.max(2, Math.min(Math.floor(cpuCount / 2), 4));
+      options.progress(
+        `Starting local todo/demo gateway (demo concurrency=${demoConcurrency})...`,
+      );
+      managedDemo = await runDemo({
+        argv: [
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "0",
+          "--concurrency",
+          String(demoConcurrency),
+          "--rate-limit",
+          "0",
+        ],
+        progress: options.progress,
+      });
+      baseUrl = `http://127.0.0.1:${managedDemo.gateway.port}`;
+    }
+
+    const selectedStates = selectVisualParityStates(options.stateFilters);
+    const stateIds = selectedStates.map((state) => state.id);
+    const allProducts = await fetchHostedProducts(baseUrl);
+    const { baseline, targets } = selectVisualParityProducts(allProducts, options);
+
+    const effectiveConcurrency = Math.min(options.concurrency, targets.length);
+    const browserCount = browserPoolSize(effectiveConcurrency);
+
+    const outDir = resolve(options.outDir);
+    await rm(outDir, { force: true, recursive: true });
+    const baselineDir = join(outDir, "baseline");
+    await mkdir(baselineDir, { recursive: true });
+
+    options.progress(
+      `Launching ${browserCount} Chromium instance(s) for ${effectiveConcurrency} parallel worker(s) (${cpuCount} CPUs detected)...`,
+    );
+    browsers = await Promise.all(
+      Array.from({ length: browserCount }, () =>
+        chromium.launch({
+          args: [...CHROMIUM_ARGS],
+          headless: options.headless,
+        }),
+      ),
+    );
+
+    options.progress(
+      `Capturing baseline ${baseline.id} (${selectedStates.length} states, ${options.viewport.width}x${options.viewport.height}, fullPage=${options.fullPage})...`,
+    );
+
     const baselineCapture = await captureProductStates({
       baseUrl,
-      browser,
+      browser: browsers[0],
       fullPage: options.fullPage,
       normalizeTimestamps: options.normalizeTimestamps,
       product: baseline,
@@ -1969,7 +2188,17 @@ export async function runVisualParity(optionsInput = {}) {
         );
       }
       const relativePath = `baseline/${sanitizeSegment(state.id)}.png`;
-      await writeFile(join(outDir, relativePath), captured.png);
+      let baselinePng = captured.png;
+      if (baselinePng === null && Array.isArray(captured.tiles)) {
+        captured.rgba = stitchTilesToRgba({
+          height: captured.dimensions.height,
+          tiles: captured.tiles,
+          width: captured.dimensions.width,
+        });
+        baselinePng = encodePng(captured.rgba, { compressionLevel: 1 });
+        captured.png = baselinePng;
+      }
+      await writeFile(join(outDir, relativePath), baselinePng);
       baselineStateEntries.push({
         artifactPath: relativePath,
         dimensions: captured.dimensions,
@@ -1981,8 +2210,8 @@ export async function runVisualParity(optionsInput = {}) {
 
     const productResults = await runPool(
       targets,
-      options.concurrency,
-      async (target, index) => {
+      effectiveConcurrency,
+      async (target, index, workerIndex) => {
         const tag = target.isSelfCheck
           ? `${target.product.id} (self-check)`
           : target.product.id;
@@ -1991,7 +2220,7 @@ export async function runVisualParity(optionsInput = {}) {
         );
         const capture = await captureProductStates({
           baseUrl,
-          browser,
+          browser: browsers[workerIndex % browsers.length],
           fullPage: options.fullPage,
           normalizeTimestamps: options.normalizeTimestamps,
           product: target.product,
@@ -2031,8 +2260,7 @@ export async function runVisualParity(optionsInput = {}) {
             continue;
           }
 
-          const diff = comparePngBuffers(baseShot.png, actualShot.png, {
-            generateDiff: true,
+          const diff = compareCapturedShots(baseShot, actualShot, {
             threshold: options.threshold,
           });
 
@@ -2046,7 +2274,9 @@ export async function runVisualParity(optionsInput = {}) {
             }
             actualArtifact = `actual/${productSlug}/${sanitizeSegment(state.id)}.png`;
             diffArtifact = `diff/${productSlug}/${sanitizeSegment(state.id)}.png`;
-            await writeFile(join(outDir, actualArtifact), actualShot.png);
+            if (diff.actualPng !== null) {
+              await writeFile(join(outDir, actualArtifact), diff.actualPng);
+            }
             if (diff.diffPng !== null) {
               await writeFile(join(outDir, diffArtifact), diff.diffPng);
             }
@@ -2102,6 +2332,9 @@ export async function runVisualParity(optionsInput = {}) {
         product: baseline,
         states: baselineStateEntries,
       },
+      browsers: browserCount,
+      concurrency: effectiveConcurrency,
+      cpuCount,
       durationMs: Math.round(performance.now() - startedAt),
       fullPage: options.fullPage,
       normalizeTimestamps: options.normalizeTimestamps,
@@ -2121,6 +2354,15 @@ export async function runVisualParity(optionsInput = {}) {
     });
     await writeFile(htmlPath, html, "utf8");
 
+    if (options.summaryFile !== null) {
+      const markdown = renderVisualParityMarkdownSummary(report);
+      await writeFile(resolve(options.summaryFile), `${markdown}\n`, "utf8");
+    }
+    if (options.githubSummary && process.env.GITHUB_STEP_SUMMARY) {
+      const markdown = renderVisualParityMarkdownSummary(report);
+      await appendFile(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`, "utf8");
+    }
+
     return {
       htmlPath,
       jsonPath,
@@ -2129,7 +2371,10 @@ export async function runVisualParity(optionsInput = {}) {
       report,
     };
   } finally {
-    await browser.close();
+    await Promise.allSettled(browsers.map((browser) => browser.close()));
+    if (managedDemo !== null) {
+      await managedDemo.shutdown();
+    }
   }
 }
 
@@ -2141,6 +2386,7 @@ export function visualParityHelp() {
     "",
     "Options:",
     `  --url URL                    Active demo server URL (default ${DEFAULT_URL})`,
+    "  --start-demo                 Launch and cleanly stop local todo/demo gateway automatically",
     `  --baseline PRODUCT_ID        Baseline product id (default ${DEFAULT_BASELINE_PRODUCT_ID})`,
     "  --apps LIST                  Comma-separated application or case ids to test",
     "  --products LIST              Comma-separated exact product ids to test",
@@ -2148,13 +2394,16 @@ export function visualParityHelp() {
     "  --states LIST                Comma-separated state ids or groups (work, workspace, todos, activity, settings, navigation, direct-routes)",
     `  --viewport WxH               Chromium viewport (default ${DEFAULT_VIEWPORT.width}x${DEFAULT_VIEWPORT.height})`,
     "  --full-page / --no-full-page Capture full scrollable page (default --full-page)",
-    "  --concurrency N              Parallel browser contexts 1..16 (default 2)",
+    `  --concurrency N|auto         Parallel browser workers 1..${MAX_CONCURRENCY} or 'auto' (default auto = min(CPUs, 16))`,
     `  --out DIR                    Output directory for report & diff PNGs (default ${DEFAULT_OUT_DIR})`,
     "  --threshold 0..255           Max allowed per-channel RGBA delta (default 0 = strict pixel-perfect)",
     "  --variant 1..32              Target state variant to align across servers (default 1)",
     "  --normalize-timestamps       Normalize live microsecond request timestamps during capture (default on)",
     "  --no-normalize-timestamps    Compare raw live timestamps without normalization",
-    "  --self-check                 Re-capture baseline as target to prove 0-pixel determinism",
+    "  --self-check                 Re-capture only the baseline to prove 0-pixel determinism",
+    "  --include-self-check         Include baseline self-check alongside all target products",
+    "  --github-summary             Append Markdown matrix summary to $GITHUB_STEP_SUMMARY when set",
+    "  --summary-file PATH          Write Markdown matrix summary to PATH",
     "  --embed-images               Inline PNG artifacts as data URIs inside index.html",
     "  --timeout MS                 Per-step wait timeout in milliseconds (default 15000)",
     "  --headed                     Show Chromium window",

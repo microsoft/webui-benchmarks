@@ -39,6 +39,9 @@ function formatDimensions(dimensions) {
 export function buildVisualParityReport({
   baseUrl,
   baseline,
+  browsers,
+  concurrency,
+  cpuCount,
   durationMs,
   fullPage,
   normalizeTimestamps,
@@ -132,6 +135,9 @@ export function buildVisualParityReport({
       states: baseline.states,
     },
     config: {
+      browsers: browsers ?? null,
+      concurrency: concurrency ?? null,
+      cpuCount: cpuCount ?? null,
       fullPage,
       normalizeTimestamps,
       targetVariant,
@@ -765,5 +771,126 @@ export function formatVisualParitySummary(report) {
       }
     }
   }
+  return lines.join("\n");
+}
+
+function escapeMarkdownCell(value) {
+  return String(value ?? "").replaceAll("|", "\\|").replaceAll("\n", " ");
+}
+
+function formatDurationSeconds(ms) {
+  if (!Number.isFinite(ms)) return "n/a";
+  return `${(ms / 1_000).toFixed(1)}s`;
+}
+
+export function renderVisualParityMarkdownSummary(report) {
+  const statusHeading = report.passed
+    ? "## ✅ Visual Parity Gate: PASS (100% pixel-perfect)"
+    : "## ❌ Visual Parity Gate: FAIL (pixel discrepancies detected)";
+  const concurrencyLabel = report.config.concurrency !== null && report.config.concurrency !== undefined
+    ? `${report.config.concurrency} workers`
+      + (report.config.browsers ? ` / ${report.config.browsers} browsers` : "")
+      + (report.config.cpuCount ? ` (${report.config.cpuCount} CPUs)` : "")
+    : "default";
+
+  const lines = [
+    statusHeading,
+    "",
+    `| Metric | Value |`,
+    `| --- | --- |`,
+    `| **Baseline** | \`${escapeMarkdownCell(report.baseline.id)}\` (${escapeMarkdownCell(report.baseline.label)}) |`,
+    `| **Products Perfect** | **${report.summary.passingProducts} / ${report.summary.totalProducts}** |`,
+    `| **Checks Perfect** | **${report.summary.passingChecks} / ${report.summary.totalChecks}** (${report.summary.failingChecks} diffs, ${report.summary.errorChecks} errors) |`,
+    `| **Capture Config** | \`${report.config.viewport.width}×${report.config.viewport.height}\`, fullPage=\`${report.config.fullPage}\`, threshold=\`${report.config.threshold}\`, variant=\`${String(report.config.targetVariant).padStart(2, "0")}/32\` |`,
+    `| **Runtime / Parallelism** | ${formatDurationSeconds(report.durationMs)} · ${concurrencyLabel} |`,
+    "",
+  ];
+
+  const failures = [];
+  lines.push(
+    "### Products",
+    "",
+    "| Status | Product | Mode | Score | Max Diff | Duration |",
+    "| :---: | --- | --- | :---: | ---: | ---: |",
+  );
+  for (const product of report.products) {
+    const icon = product.passed ? "✅" : "❌";
+    const name = product.isSelfCheck
+      ? `\`${escapeMarkdownCell(product.id)}\` *(self-check)*`
+      : `\`${escapeMarkdownCell(product.id)}\``;
+    const maxDiff = product.summary.fail > 0
+      ? `${product.summary.maxDiffPixels.toLocaleString()} px (${formatPercent(product.summary.maxDiffPercent)})`
+      : product.summary.error > 0
+        ? `${product.summary.error} error(s)`
+        : "0 px";
+    lines.push(
+      `| ${icon} | ${name} | ${escapeMarkdownCell(product.responseMode)} | ${product.summary.pass}/${product.summary.total} | ${maxDiff} | ${formatDurationSeconds(product.durationMs)} |`,
+    );
+    for (const check of product.checks) {
+      if (check.status !== "pass") {
+        failures.push({ check, product });
+      }
+    }
+  }
+
+  if (failures.length > 0) {
+    lines.push(
+      "",
+      `### Discrepancies (${failures.length})`,
+      "",
+      "> Download the **`visual-parity-report`** workflow artifact and open `index.html` to inspect side-by-side **Baseline / Actual / Diff** and **Onion Skin** captures.",
+      "",
+      "| Product | State | Status | Diff Pixels | Diff % | Max Δ | Dimensions | Bounding Box |",
+      "| --- | --- | :---: | ---: | ---: | ---: | --- | --- |",
+    );
+    for (const { check, product } of failures.slice(0, 100)) {
+      if (check.status === "error") {
+        lines.push(
+          `| \`${escapeMarkdownCell(product.id)}\` | \`${escapeMarkdownCell(check.stateId)}\` | ⚠️ ERR | — | — | — | — | ${escapeMarkdownCell(check.error)} |`,
+        );
+      } else {
+        const dims = check.dimensionMismatch
+          ? `${formatDimensions(check.baselineDimensions)} → ${formatDimensions(check.actualDimensions)}`
+          : formatDimensions(check.actualDimensions);
+        const bbox = check.boundingBox
+          ? `(${check.boundingBox.x},${check.boundingBox.y} ${check.boundingBox.width}×${check.boundingBox.height})`
+          : "—";
+        lines.push(
+          `| \`${escapeMarkdownCell(product.id)}\` | \`${escapeMarkdownCell(check.stateId)}\` | ❌ FAIL | ${check.diffPixels.toLocaleString()} | ${formatPercent(check.diffPercent)} | ${check.maxChannelDelta} | ${dims} | ${bbox} |`,
+        );
+      }
+    }
+    if (failures.length > 100) {
+      lines.push("", `_…and ${failures.length - 100} additional discrepancies (see \`report.json\` / \`index.html\` artifact)._`);
+    }
+  }
+
+  lines.push(
+    "",
+    "<details>",
+    `<summary>Full ${report.summary.totalProducts} × ${report.summary.totalStates} Visual Parity Matrix</summary>`,
+    "",
+    `| Product | ${report.states.map((s) => `\`${escapeMarkdownCell(s.id.slice(0, 2))}\``).join(" | ")} |`,
+    `| --- | ${report.states.map(() => ":---:").join(" | ")} |`,
+  );
+  for (const product of report.products) {
+    const byState = new Map(product.checks.map((c) => [c.stateId, c]));
+    const label = product.isSelfCheck ? `${product.id} (self)` : product.id;
+    const cells = report.states.map((state) => {
+      const check = byState.get(state.id);
+      if (!check) return "—";
+      if (check.status === "pass") return "✅";
+      if (check.status === "error") return "⚠️";
+      return `❌ ${check.diffPixels.toLocaleString()}`;
+    });
+    lines.push(`| \`${escapeMarkdownCell(label)}\` | ${cells.join(" | ")} |`);
+  }
+  lines.push(
+    "",
+    "**State Legend:** "
+      + report.states.map((s) => `\`${s.id.slice(0, 2)}\` ${escapeMarkdownCell(s.label)}`).join(" · "),
+    "</details>",
+    "",
+  );
   return lines.join("\n");
 }

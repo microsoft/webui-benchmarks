@@ -104,4 +104,10 @@ With the demo gateway running (for example `pnpm run demo` on `http://127.0.0.1:
 pnpm run verify:visual -- --url http://127.0.0.1:8080
 ```
 
-The tool auto-discovers every hosted product from `/_demo/apps.json`, aligns each server route to the same state variant (`--variant 1`), normalizes per-request microsecond wall-clock timestamps during capture (`--normalize-timestamps`), exercises all 24 states (including Shadow DOM traversal for `webui-shadowdom`, `webui-fast`, and `lit`), and writes `results/visual-parity/report.json`, an interactive `results/visual-parity/index.html` visual diff matrix, and `baseline/` + `actual/` + `diff/` PNGs for every mismatch. Useful filters include `--self-check`, `--baseline <productId>`, `--apps <list>`, `--products <list>`, `--mode <all|progressive|complete>`, `--states <list>`, `--viewport <WxH>`, `--no-full-page`, `--concurrency <n>`, `--out <dir>`, and `--json`.
+Or run the self-contained PR CI gate (automatically boots and tears down the demo gateway on an ephemeral port, includes baseline self-check, scales workers to available CPUs, and appends the Markdown matrix to `$GITHUB_STEP_SUMMARY` in CI):
+
+```
+pnpm run verify:visual:ci
+```
+
+The tool auto-discovers every hosted product from `/_demo/apps.json`, aligns each server route to the same state variant (`--variant 1`), normalizes per-request microsecond wall-clock timestamps during capture (`--normalize-timestamps`), exercises all 24 states (including Shadow DOM traversal for `webui-shadowdom`, `webui-fast`, and `lit`), and writes `results/visual-parity/report.json`, an interactive `results/visual-parity/index.html` visual diff matrix, and `baseline/` + `actual/` + `diff/` PNGs for every mismatch. Useful flags include `--start-demo`, `--self-check`, `--include-self-check`, `--github-summary`, `--summary-file <path>`, `--baseline <productId>`, `--apps <list>`, `--products <list>`, `--mode <all|progressive|complete>`, `--states <list>`, `--viewport <WxH>`, `--no-full-page`, `--concurrency <N|auto>`, `--out <dir>`, and `--json`.
