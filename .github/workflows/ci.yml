@@ -41,3 +41,15 @@ jobs:
 
       - name: Run correctness and browser smoke tests
         run: pnpm test
+
+      - name: Verify 100% pixel-perfect visual parity
+        run: pnpm run verify:visual:ci
+
+      - name: Upload visual parity report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-parity-report
+          path: results/visual-parity
+          if-no-files-found: error
+          retention-days: 14
