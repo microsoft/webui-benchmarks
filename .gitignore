@@ -4,6 +4,7 @@
 node_modules/
 target/
 results/*.json
+results/visual-parity/
 .cache/
 .webui-local.json
 
