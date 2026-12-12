@@ -658,6 +658,49 @@ function installPageHelpers() {
     && !element.hidden
     && getComputedStyle(element).display !== "none"
     && getComputedStyle(element).visibility !== "hidden";
+  globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__ = (canonical) => {
+    const pattern = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z/gu;
+    let restore = globalThis.__VISUAL_PARITY_RESTORE__;
+    if (!Array.isArray(restore)) {
+      restore = [];
+      globalThis.__VISUAL_PARITY_RESTORE__ = restore;
+    }
+    let normalized = 0;
+    let observedTimestamp = null;
+    const roots = [];
+    if (document.body) roots.push(document.body);
+    for (let i = 0; i < roots.length; i += 1) {
+      const root = roots[i];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node !== null) {
+        const original = node.nodeValue;
+        if (original && pattern.test(original)) {
+          pattern.lastIndex = 0;
+          if (observedTimestamp === null) {
+            const firstMatch = pattern.exec(original);
+            pattern.lastIndex = 0;
+            if (firstMatch !== null && firstMatch[0] !== canonical) {
+              observedTimestamp = firstMatch[0];
+            }
+          }
+          const replaced = original.replace(pattern, canonical);
+          if (replaced !== original) {
+            restore.push({ node, original });
+            node.nodeValue = replaced;
+            normalized += 1;
+          }
+        }
+        node = walker.nextNode();
+      }
+      for (const el of root.querySelectorAll("*")) {
+        if (el.shadowRoot !== null) {
+          roots.push(el.shadowRoot);
+        }
+      }
+    }
+    return { normalized, observedTimestamp };
+  };
 }
 
 async function gotoWithRetry(page, url, timeoutMs) {
@@ -907,14 +950,17 @@ export function compareCapturedShots(baseShot, actualShot, { threshold = 0 } = {
 
 async function captureStitchedTiles(
   page,
-  { stickyClearance, totalHeight, viewportHeight, viewportWidth },
+  { normalizeTimestamps, stickyClearance, totalHeight, viewportHeight, viewportWidth },
 ) {
   const tiles = [];
 
-  await page.evaluate(async () => {
+  await page.evaluate(async ({ canonical, doNormalize }) => {
     window.scrollTo(0, 0);
     await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
-  });
+    if (doNormalize && typeof globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__ === "function") {
+      globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__(canonical);
+    }
+  }, { canonical: CANONICAL_TIMESTAMP, doNormalize: normalizeTimestamps });
   const firstPng = await page.screenshot({
     animations: "disabled",
     caret: "hide",
@@ -930,11 +976,20 @@ async function captureStitchedTiles(
 
   while (nextY < totalHeight) {
     const desiredScrollY = Math.min(Math.max(0, nextY - cropTop), maxScroll);
-    const actualScrollY = await page.evaluate(async (targetY) => {
-      window.scrollTo(0, targetY);
-      await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
-      return Math.round(window.scrollY);
-    }, desiredScrollY);
+    const actualScrollY = await page.evaluate(
+      async ({ canonical, doNormalize, targetY }) => {
+        window.scrollTo(0, targetY);
+        await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
+        if (doNormalize && typeof globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__ === "function") {
+          const { normalized } = globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__(canonical);
+          if (normalized > 0) {
+            await new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
+          }
+        }
+        return Math.round(window.scrollY);
+      },
+      { canonical: CANONICAL_TIMESTAMP, doNormalize: normalizeTimestamps, targetY: desiredScrollY },
+    );
     const png = await page.screenshot({
       animations: "disabled",
       caret: "hide",
@@ -1032,34 +1087,14 @@ async function captureCleanScreenshot(
     : null;
 
   let normalizedCount = 0;
+  let observedTimestamp = null;
   if (normalizeTimestamps) {
-    normalizedCount = await page.evaluate((canonical) => {
-      const pattern = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z/gu;
-      const restore = [];
-      const roots = [];
-      if (document.body) roots.push(document.body);
-      for (let i = 0; i < roots.length; i += 1) {
-        const root = roots[i];
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node !== null) {
-          const original = node.nodeValue;
-          if (original && pattern.test(original)) {
-            pattern.lastIndex = 0;
-            restore.push({ node, original });
-            node.nodeValue = original.replace(pattern, canonical);
-          }
-          node = walker.nextNode();
-        }
-        for (const el of root.querySelectorAll("*")) {
-          if (el.shadowRoot !== null) {
-            roots.push(el.shadowRoot);
-          }
-        }
-      }
-      globalThis.__VISUAL_PARITY_RESTORE__ = restore;
-      return restore.length;
+    const normResult = await page.evaluate((canonical) => {
+      globalThis.__VISUAL_PARITY_RESTORE__ = [];
+      return globalThis.__VISUAL_PARITY_NORMALIZE_TIMESTAMPS__(canonical);
     }, CANONICAL_TIMESTAMP);
+    normalizedCount = normResult.normalized;
+    observedTimestamp = normResult.observedTimestamp;
   }
 
   try {
@@ -1076,12 +1111,13 @@ async function captureCleanScreenshot(
       && layoutMeta.scrollHeight > layoutMeta.viewportHeight;
     if (useStitched) {
       const stitched = await captureStitchedTiles(page, {
+        normalizeTimestamps,
         stickyClearance: layoutMeta.stickyClearance,
         totalHeight: layoutMeta.scrollHeight,
         viewportHeight: layoutMeta.viewportHeight,
         viewportWidth: layoutMeta.viewportWidth,
       });
-      return { ...stitched, normalizedTimestamps: normalizedCount };
+      return { ...stitched, normalizedTimestamps: normalizedCount, observedTimestamp };
     }
     const png = await page.screenshot({
       animations: "disabled",
@@ -1092,6 +1128,7 @@ async function captureCleanScreenshot(
     return {
       dimensions: readPngDimensions(png),
       normalizedTimestamps: normalizedCount,
+      observedTimestamp,
       png,
       rgba: null,
       tiles: null,
@@ -1293,6 +1330,7 @@ export async function captureProductStates({
     captures.set(stateId, {
       dimensions: shot.dimensions,
       normalizedTimestamps: shot.normalizedTimestamps,
+      observedTimestamp: shot.observedTimestamp ?? null,
       png: shot.png,
       rgba: shot.rgba,
       tiles: shot.tiles,
@@ -2027,8 +2065,11 @@ export async function captureProductStates({
           `${baseUrl}/cached`,
           Math.max(timeoutMs, 30_000),
         );
+        const needsFastHydration = await page.evaluate(
+          () => document.querySelector('script[src*="/__browser/webui-fast.js"]') !== null,
+        );
         await waitForRouteReady(page, "work", {
-          requireHydration: false,
+          requireHydration: needsFastHydration,
           timeoutMs,
         });
         const cachedVariant = await readRenderedVariant(page, "work");
@@ -2298,6 +2339,7 @@ export async function runVisualParity(optionsInput = {}) {
             exactByteMatch: diff.exactByteMatch,
             maxChannelDelta: diff.maxChannelDelta,
             normalizedTimestamps: actualShot.normalizedTimestamps,
+            observedTimestamp: actualShot.observedTimestamp ?? null,
             stateId: state.id,
             status: diff.match ? "pass" : "fail",
             variant: actualShot.variant,

@@ -116,8 +116,8 @@ export function WorkspaceIntelligence(props) {
         </div>
         <div class="workspace-intelligence__status" aria-live="polite">
           <span>{model().selectedLabel}</span>
-          <span>{model().savedViewCount} saved views</span>
-          <span>{model().archivedCount} archived</span>
+          <span>{`${model().savedViewCount} saved views`}</span>
+          <span>{`${model().archivedCount} archived`}</span>
           <span>{model().exportGeneratedLabel}</span>
           <span>{model().validationMessage}</span>
         </div>
@@ -160,7 +160,7 @@ export function WorkspaceIntelligence(props) {
           <div class="workspace-insights" data-workspace-panel="insights">
             <section class="workspace-chart"><h3>Queue momentum</h3><svg aria-label="Work queue trend" role="img" viewBox="0 0 300 120"><path class="workspace-chart__area" d={model().analytics.areaPath} /><path class="workspace-chart__line" d={model().analytics.trendPath} /></svg></section>
             <section class="workspace-priority-bars"><h3>Priority distribution</h3><For each={model().analytics.priorityBars}>{(bar) => <label><span>{bar.label}</span><progress max="100" value={bar.percent} /><strong>{bar.count}</strong></label>}</For></section>
-            <section class="workspace-donut"><h3>Status mix</h3><svg aria-label="Pending and completed work" role="img" viewBox="0 0 144 124"><g transform="translate(72 62)"><For each={model().analytics.donutSegments}>{(segment) => <path class={`workspace-donut__${segment.id}`} d={segment.path} />}</For></g></svg><p>{model().analytics.averageTagsDisplay} average tags per item</p></section>
+            <section class="workspace-donut"><h3>Status mix</h3><svg aria-label="Pending and completed work" role="img" viewBox="0 0 144 124"><g transform="translate(72 62)"><For each={model().analytics.donutSegments}>{(segment) => <path class={`workspace-donut__${segment.id}`} d={segment.path} />}</For></g></svg><p>{`${model().analytics.averageTagsDisplay} average tags per item`}</p></section>
           </div>
         </Show>
         <footer class="workspace-intelligence__automation">

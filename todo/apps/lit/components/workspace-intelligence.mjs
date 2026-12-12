@@ -277,8 +277,8 @@ export class WorkspaceIntelligence extends LitElement {
       </div>
       <div class="workspace-intelligence__status" aria-live="polite">
         <span>${intelligence.selectedLabel}</span>
-        <span>${intelligence.savedViewCount} saved views</span>
-        <span>${intelligence.archivedCount} archived</span>
+        <span>${`${intelligence.savedViewCount} saved views`}</span>
+        <span>${`${intelligence.archivedCount} archived`}</span>
         <span>${intelligence.exportGeneratedLabel}</span>
         <span>${intelligence.validationMessage}</span>
       </div>
@@ -367,7 +367,7 @@ export class WorkspaceIntelligence extends LitElement {
                   )}
                 </g>
               </svg>
-              <p>${analytics.averageTagsDisplay} average tags per item</p>
+              <p>${`${analytics.averageTagsDisplay} average tags per item`}</p>
             </section>
           </div>`
         : ""}

@@ -134,10 +134,7 @@ export class ActivityPage extends LitElement {
             data-action="activity-filter"
             data-filter="${filter.id}"
             type="button"
-          >
-            ${filter.label}
-            <span>${filter.countLabel}</span>
-          </button>`,
+          >${`${filter.label} `}<span>${filter.countLabel}</span></button>`,
         )}
       </div>
       <ol class="activity-list">
@@ -158,7 +155,7 @@ export class ActivityPage extends LitElement {
               type="button"
             >
               <span class="activity-event__type">${event.typeLabel}</span>
-              <strong>${event.actor} ${event.action} ${event.target}</strong>
+              <strong>${`${event.actor} ${event.action} ${event.target}`}</strong>
               <time>${event.timeLabel}</time>
             </button>
             ${event.expanded

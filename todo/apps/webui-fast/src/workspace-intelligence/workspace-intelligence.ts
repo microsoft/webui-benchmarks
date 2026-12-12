@@ -60,9 +60,16 @@ export class WorkspaceIntelligence extends FASTElement {
   @observable donutPendingPath = "";
   @observable donutCompletedPath = "";
   @observable averageTagsLabel = "";
-  @observable scheduleSummaryLabel = "";
+  @observable savedViewsLabel = "0 saved views";
+  @observable archivedLabel = "0 archived";
+  @observable scheduleSummaryLabel = "Automation schedule · Weekdays";
   @observable nextRunLabel = "";
   private applyQueue = Promise.resolve();
+
+  override connectedCallback(): void {
+    this.syncDerivedViews(this.intelligence);
+    super.connectedCallback();
+  }
 
   intelligenceChanged(_previous: WorkspaceModel, next: WorkspaceModel): void {
     this.syncDerivedViews(next);
@@ -86,6 +93,13 @@ export class WorkspaceIntelligence extends FASTElement {
     if (byId.has("medium")) this.boardMedium = byId.get("medium")!;
     if (byId.has("low")) this.boardLow = byId.get("low")!;
 
+    if (typeof model?.savedViewCount === "number") {
+      this.savedViewsLabel = `${model.savedViewCount} saved views`;
+    }
+    if (typeof model?.archivedCount === "number") {
+      this.archivedLabel = `${model.archivedCount} archived`;
+    }
+
     const analytics = model?.analytics as Record<string, unknown> | undefined;
     const segments = Array.isArray(analytics?.donutSegments)
       ? analytics.donutSegments as Array<Record<string, unknown>>
@@ -99,9 +113,9 @@ export class WorkspaceIntelligence extends FASTElement {
       : "";
 
     const preview = model?.schedulePreview as Record<string, unknown> | undefined;
-    this.scheduleSummaryLabel = typeof preview?.label === "string"
-      ? `Automation schedule · ${preview.label}`
-      : "";
+    if (typeof preview?.label === "string") {
+      this.scheduleSummaryLabel = `Automation schedule · ${preview.label}`;
+    }
     this.nextRunLabel = typeof preview?.humanized === "string"
       ? `Next run ${preview.humanized}`
       : "";

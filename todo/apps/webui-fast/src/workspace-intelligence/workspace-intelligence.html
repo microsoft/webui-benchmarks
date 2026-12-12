@@ -86,8 +86,8 @@
   </div>
   <div class="workspace-intelligence__status" aria-live="polite">
     <span>{{intelligence.selectedLabel}}</span>
-    <span>{{intelligence.savedViewCount}} saved views</span>
-    <span>{{intelligence.archivedCount}} archived</span>
+    <span>{{savedViewsLabel}}</span>
+    <span>{{archivedLabel}}</span>
     <span>{{intelligence.exportGeneratedLabel}}</span>
     <span>{{intelligence.validationMessage}}</span>
   </div>
@@ -186,7 +186,7 @@
   </if>
   <footer class="workspace-intelligence__automation">
     <details>
-      <summary>Automation schedule · {{intelligence.schedulePreview.label}}</summary>
+      <summary>{{scheduleSummaryLabel}}</summary>
       <label>
         <span>Digest cadence</span>
         <select data-action="workspace-schedule" @change="{onSchedule($e)}">

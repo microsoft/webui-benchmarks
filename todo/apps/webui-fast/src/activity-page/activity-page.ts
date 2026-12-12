@@ -130,21 +130,31 @@ export class ActivityPage extends FASTElement {
   private applyActivity(activity: ActivityState): void {
     this.title = String(activity.title ?? "");
     this.description = String(activity.description ?? "");
-    if (this.filters.length === activity.filters.length) {
+    const nextFilters = activity.filters.map((filter) => ({
+      ...filter,
+      labelWithSpace: `${filter.label ?? ""} `,
+    }));
+    if (this.filters.length === nextFilters.length) {
       this.filters.forEach((filter, index) => {
-        filter.active = activity.filters[index].active;
+        filter.active = nextFilters[index].active;
+        filter.labelWithSpace = nextFilters[index].labelWithSpace;
       });
     } else {
-      this.filters = activity.filters;
+      this.filters = nextFilters;
     }
-    if (this.events.length === activity.events.length) {
+    const nextEvents = activity.events.map((event) => ({
+      ...event,
+      summary: `${event.actor ?? ""} ${event.action ?? ""} ${event.target ?? ""}`,
+    }));
+    if (this.events.length === nextEvents.length) {
       this.events.forEach((event, index) => {
-        event.expanded = activity.events[index].expanded;
-        event.unread = activity.events[index].unread;
-        event.visible = activity.events[index].visible;
+        event.expanded = nextEvents[index].expanded;
+        event.unread = nextEvents[index].unread;
+        event.visible = nextEvents[index].visible;
+        event.summary = nextEvents[index].summary;
       });
     } else {
-      this.events = activity.events;
+      this.events = nextEvents;
     }
     this.unreadCount = activity.unreadCount;
     this.unreadLabel = activity.unreadLabel;
