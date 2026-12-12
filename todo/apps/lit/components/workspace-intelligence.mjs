@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { LitElement, html } from "lit";
+import { LitElement, html, svg } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { shared } from "../component-styles.mjs";
 import {
@@ -277,8 +277,8 @@ export class WorkspaceIntelligence extends LitElement {
       </div>
       <div class="workspace-intelligence__status" aria-live="polite">
         <span>${intelligence.selectedLabel}</span>
-        <span>${intelligence.savedViewCount} saved views</span>
-        <span>${intelligence.archivedCount} archived</span>
+        <span>${`${intelligence.savedViewCount} saved views`}</span>
+        <span>${`${intelligence.archivedCount} archived`}</span>
         <span>${intelligence.exportGeneratedLabel}</span>
         <span>${intelligence.validationMessage}</span>
       </div>
@@ -332,7 +332,7 @@ export class WorkspaceIntelligence extends LitElement {
                   ${repeat(
                     column.items ?? [],
                     (row) => row.id,
-                    (row) => html`<li><strong>${row.title}</strong><span>${row.owner}</span><small>${row.statusLabel} · ${row.dueLabel}</small></li>`,
+                    (row) => html`<li><strong>${row.title}</strong><span>${row.owner}</span><small>${`${row.statusLabel} · ${row.dueLabel}`}</small></li>`,
                   )}
                 </ol>
               </section>`,
@@ -363,17 +363,17 @@ export class WorkspaceIntelligence extends LitElement {
                   ${repeat(
                     analytics.donutSegments ?? [],
                     (segment) => segment.id,
-                    (segment) => html`<path class="workspace-donut__${segment.id}" d="${segment.path}"></path>`,
+                    (segment) => svg`<path class="workspace-donut__${segment.id}" d="${segment.path}"></path>`,
                   )}
                 </g>
               </svg>
-              <p>${analytics.averageTagsDisplay} average tags per item</p>
+              <p>${`${analytics.averageTagsDisplay} average tags per item`}</p>
             </section>
           </div>`
         : ""}
       <footer class="workspace-intelligence__automation">
         <details>
-          <summary>Automation schedule · ${schedulePreview.label}</summary>
+          <summary>${`Automation schedule · ${schedulePreview.label}`}</summary>
           <label>
             <span>Digest cadence</span>
             <select data-action="workspace-schedule" @change=${this.onSchedule}>
@@ -384,7 +384,7 @@ export class WorkspaceIntelligence extends LitElement {
               )}
             </select>
           </label>
-          <p>Next run ${schedulePreview.humanized}</p>
+          <p>${`Next run ${schedulePreview.humanized}`}</p>
           <ol>
             ${repeat(
               schedulePreview.dates ?? [],

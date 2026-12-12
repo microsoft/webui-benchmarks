@@ -48,7 +48,7 @@ export function ActivityPage({ state }) {
               setCurrent((value) => filterActivity(value, filter.id))}
             type="button"
           >
-            {filter.label}
+            {`${filter.label} `}
             <span>{filter.countLabel}</span>
           </button>
         ))}
@@ -74,7 +74,7 @@ export function ActivityPage({ state }) {
               type="button"
             >
               <span className="activity-event__type">{event.typeLabel}</span>
-              <strong>{event.actor} {event.action} {event.target}</strong>
+              <strong>{`${event.actor} ${event.action} ${event.target}`}</strong>
               <time>{event.timeLabel}</time>
             </button>
             {event.expanded && (

@@ -173,13 +173,13 @@ export class TodoApp extends FASTElement {
     }
   }
 
-  onClick(event: MouseEvent): void {
+  onClick(event: MouseEvent): boolean {
     const action = event.composedPath().find(
       (candidate): candidate is HTMLElement =>
         candidate instanceof HTMLElement
         && candidate.dataset.action !== undefined,
     );
-    if (action === undefined) return;
+    if (action === undefined) return true;
     const actionId = action.dataset.action;
     if (actionId === "filter") {
       const filterId = action.dataset.filter;
@@ -201,6 +201,7 @@ export class TodoApp extends FASTElement {
         );
       }
     }
+    return true;
   }
 
   onWorkspaceChange(

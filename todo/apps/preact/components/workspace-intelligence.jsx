@@ -113,8 +113,8 @@ export function WorkspaceIntelligence({ current, onStateChange }) {
         </div>
         <div class="workspace-intelligence__status" aria-live="polite">
           <span>{model.selectedLabel}</span>
-          <span>{model.savedViewCount} saved views</span>
-          <span>{model.archivedCount} archived</span>
+          <span>{`${model.savedViewCount} saved views`}</span>
+          <span>{`${model.archivedCount} archived`}</span>
           <span>{model.exportGeneratedLabel}</span>
           <span>{model.validationMessage}</span>
         </div>
@@ -145,7 +145,7 @@ export function WorkspaceIntelligence({ current, onStateChange }) {
             {model.boardColumns.map((column) => (
               <section data-priority={column.id} key={column.id}>
                 <header><h3>{column.label}</h3><span>{column.count}</span></header>
-                <ol>{column.items.map((row) => <li key={row.id}><strong>{row.title}</strong><span>{row.owner}</span><small>{row.statusLabel} · {row.dueLabel}</small></li>)}</ol>
+                <ol>{column.items.map((row) => <li key={row.id}><strong>{row.title}</strong><span>{row.owner}</span><small>{`${row.statusLabel} · ${row.dueLabel}`}</small></li>)}</ol>
               </section>
             ))}
           </div>
@@ -154,14 +154,14 @@ export function WorkspaceIntelligence({ current, onStateChange }) {
           <div class="workspace-insights" data-workspace-panel="insights">
             <section class="workspace-chart"><h3>Queue momentum</h3><svg aria-label="Work queue trend" role="img" viewBox="0 0 300 120"><path class="workspace-chart__area" d={model.analytics.areaPath} /><path class="workspace-chart__line" d={model.analytics.trendPath} /></svg></section>
             <section class="workspace-priority-bars"><h3>Priority distribution</h3>{model.analytics.priorityBars.map((bar) => <label key={bar.id}><span>{bar.label}</span><progress max="100" value={bar.percent} /><strong>{bar.count}</strong></label>)}</section>
-            <section class="workspace-donut"><h3>Status mix</h3><svg aria-label="Pending and completed work" role="img" viewBox="0 0 144 124"><g transform="translate(72 62)">{model.analytics.donutSegments.map((segment) => <path class={`workspace-donut__${segment.id}`} d={segment.path} key={segment.id} />)}</g></svg><p>{model.analytics.averageTags.toFixed(1)} average tags per item</p></section>
+            <section class="workspace-donut"><h3>Status mix</h3><svg aria-label="Pending and completed work" role="img" viewBox="0 0 144 124"><g transform="translate(72 62)">{model.analytics.donutSegments.map((segment) => <path class={`workspace-donut__${segment.id}`} d={segment.path} key={segment.id} />)}</g></svg><p>{`${model.analytics.averageTags.toFixed(1)} average tags per item`}</p></section>
           </div>
         )}
         <footer class="workspace-intelligence__automation">
           <details>
-            <summary>Automation schedule · {model.schedulePreview.label}</summary>
+            <summary>{`Automation schedule · ${model.schedulePreview.label}`}</summary>
             <label><span>Digest cadence</span><select data-action="workspace-schedule" onChange={(event) => { const { value } = event.currentTarget; void update((state) => setWorkspaceSchedule(state, value)); }} value={model.schedule}>{model.scheduleOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
-            <p>Next run {model.schedulePreview.humanized}</p>
+            <p>{`Next run ${model.schedulePreview.humanized}`}</p>
             <ol>{model.schedulePreview.dates.map((date) => <li key={date.id}>{date.label}</li>)}</ol>
           </details>
         </footer>

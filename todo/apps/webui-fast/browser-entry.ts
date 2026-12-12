@@ -7,9 +7,24 @@ import { publishHydrated } from "../../shared/hydration.mjs";
 
 const hydration = enableHydration();
 const { COMPONENT_NAMES } = await import("./component-definitions.js");
-await Promise.all(
-  COMPONENT_NAMES.map((name) => customElements.whenDefined(name)),
-);
+const initialRouteLoads: Array<Promise<unknown>> = [];
+if (window.location.pathname === "/activity") {
+  initialRouteLoads.push(
+    import("./src/activity-page/activity-page.js").then(() =>
+      customElements.whenDefined("activity-page")
+    ),
+  );
+} else if (window.location.pathname === "/settings") {
+  initialRouteLoads.push(
+    import("./src/settings-page/settings-page.js").then(() =>
+      customElements.whenDefined("settings-page")
+    ),
+  );
+}
+await Promise.all([
+  ...COMPONENT_NAMES.map((name) => customElements.whenDefined(name)),
+  ...initialRouteLoads,
+]);
 await hydration.whenHydrated();
 new WebUIRouter().start({
   loaders: {

@@ -31,10 +31,7 @@
         data-filter="{{filter.id}}"
         key="{{filter.id}}"
         type="button"
-      >
-        {{filter.label}}
-        <span>{{filter.countLabel}}</span>
-      </button>
+      >{{filter.labelWithSpace}}<span>{{filter.countLabel}}</span></button>
     </for>
   </div>
   <ol class="activity-list">
@@ -54,7 +51,7 @@
           type="button"
         >
           <span class="activity-event__type">{{event.typeLabel}}</span>
-          <strong>{{event.actor}} {{event.action}} {{event.target}}</strong>
+          <strong>{{event.summary}}</strong>
           <time>{{event.timeLabel}}</time>
         </button>
         <if condition="event.expanded">

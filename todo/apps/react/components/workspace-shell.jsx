@@ -1,9 +1,10 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 
 export function WorkspaceShell() {
+  const { pathname } = useLocation();
   return (
     <div className="workspace-shell">
       <header className="workspace-nav">
@@ -15,9 +16,9 @@ export function WorkspaceShell() {
           </span>
         </Link>
         <nav aria-label="Workspace">
-          <Link data-route-link="work" to="/dynamic">Work queue</Link>
-          <Link data-route-link="activity" to="/activity">Activity</Link>
-          <Link data-route-link="settings" to="/settings">Settings</Link>
+          <Link aria-current={pathname === "/dynamic" ? "page" : undefined} data-route-link="work" to="/dynamic">Work queue</Link>
+          <Link aria-current={pathname === "/activity" ? "page" : undefined} data-route-link="activity" to="/activity">Activity</Link>
+          <Link aria-current={pathname === "/settings" ? "page" : undefined} data-route-link="settings" to="/settings">Settings</Link>
         </nav>
       </header>
       <Outlet />
