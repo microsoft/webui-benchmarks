@@ -15,6 +15,5 @@
   onclick={() => onFilter(filter.id)}
   type="button"
 >
-  <span>{filter.label}</span>
-  <span class="todo-filter__count">{filter.countLabel}</span>
+  <span>{filter.label}</span><span class="todo-filter__count">{filter.countLabel}</span>
 </button>

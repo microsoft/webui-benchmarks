@@ -36,9 +36,13 @@ function initialActivity(): ActivityState {
     && "state" in payload
     && payload.state !== null
     && typeof payload.state === "object"
-    && "activity" in payload.state
   ) {
-    return payload.state.activity as ActivityState;
+    if ("activity" in payload.state && payload.state.activity !== null && typeof payload.state.activity === "object") {
+      return payload.state.activity as ActivityState;
+    }
+    if ("events" in payload.state && Array.isArray((payload.state as Record<string, unknown>).events)) {
+      return payload.state as ActivityState;
+    }
   }
   return EMPTY_ACTIVITY;
 }
@@ -88,13 +92,13 @@ export class ActivityPage extends FASTElement {
     this.applyActivity(activity);
   }
 
-  onClick(event: MouseEvent): void {
+  onClick(event: MouseEvent): boolean {
     const action = event.composedPath().find(
       (candidate): candidate is HTMLElement =>
         candidate instanceof HTMLElement
         && candidate.dataset.action !== undefined,
     );
-    if (action === undefined) return;
+    if (action === undefined) return true;
     const state = { activity: this.state() };
     if (action.dataset.action === "activity-filter") {
       const filterId = action.dataset.filter;
@@ -109,6 +113,7 @@ export class ActivityPage extends FASTElement {
     } else if (action.dataset.action === "activity-mark-read") {
       this.applyActivity(markActivityRead(state).activity);
     }
+    return true;
   }
 
   private state(): ActivityState {
@@ -125,21 +130,31 @@ export class ActivityPage extends FASTElement {
   private applyActivity(activity: ActivityState): void {
     this.title = String(activity.title ?? "");
     this.description = String(activity.description ?? "");
-    if (this.filters.length === activity.filters.length) {
+    const nextFilters = activity.filters.map((filter) => ({
+      ...filter,
+      labelWithSpace: `${filter.label ?? ""} `,
+    }));
+    if (this.filters.length === nextFilters.length) {
       this.filters.forEach((filter, index) => {
-        filter.active = activity.filters[index].active;
+        filter.active = nextFilters[index].active;
+        filter.labelWithSpace = nextFilters[index].labelWithSpace;
       });
     } else {
-      this.filters = activity.filters;
+      this.filters = nextFilters;
     }
-    if (this.events.length === activity.events.length) {
+    const nextEvents = activity.events.map((event) => ({
+      ...event,
+      summary: `${event.actor ?? ""} ${event.action ?? ""} ${event.target ?? ""}`,
+    }));
+    if (this.events.length === nextEvents.length) {
       this.events.forEach((event, index) => {
-        event.expanded = activity.events[index].expanded;
-        event.unread = activity.events[index].unread;
-        event.visible = activity.events[index].visible;
+        event.expanded = nextEvents[index].expanded;
+        event.unread = nextEvents[index].unread;
+        event.visible = nextEvents[index].visible;
+        event.summary = nextEvents[index].summary;
       });
     } else {
-      this.events = activity.events;
+      this.events = nextEvents;
     }
     this.unreadCount = activity.unreadCount;
     this.unreadLabel = activity.unreadLabel;

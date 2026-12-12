@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { shared } from "../component-styles.mjs";
 import { matchRoute } from "../routes.mjs";
@@ -19,6 +19,7 @@ import "./todo-app.mjs";
  */
 export class WorkspaceApp extends LitElement {
   static properties = {
+    pathname: {},
     route: {},
     state: { type: Object },
   };
@@ -29,12 +30,14 @@ export class WorkspaceApp extends LitElement {
 
   constructor() {
     super();
+    this.pathname = "/dynamic";
     this.route = "work";
     this.state = null;
   }
 
   /** Navigates the shell, used by the client router's route callbacks. */
   goto(pathname) {
+    this.pathname = pathname;
     this.route = matchRoute(pathname);
   }
 
@@ -96,9 +99,9 @@ export class WorkspaceApp extends LitElement {
           </span>
         </a>
         <nav aria-label="Workspace">
-          <a data-route-link="work" href="/dynamic">Work queue</a>
-          <a data-route-link="activity" href="/activity">Activity</a>
-          <a data-route-link="settings" href="/settings">Settings</a>
+          <a aria-current=${this.pathname === "/dynamic" ? "page" : nothing} data-route-link="work" href="/dynamic">Work queue</a>
+          <a aria-current=${this.pathname === "/activity" ? "page" : nothing} data-route-link="activity" href="/activity">Activity</a>
+          <a aria-current=${this.pathname === "/settings" ? "page" : nothing} data-route-link="settings" href="/settings">Settings</a>
         </nav>
       </header>
       ${this.#renderPage()}

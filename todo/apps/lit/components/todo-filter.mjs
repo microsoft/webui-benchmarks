@@ -38,8 +38,7 @@ export class TodoFilter extends LitElement {
       data-filter="${this.filterid}"
       type="button"
     >
-      <span>${this.label}</span>
-      <span class="todo-filter__count">${this.countlabel}</span>
+      <span>${this.label}</span><span class="todo-filter__count">${this.countlabel}</span>
     </button>`;
   }
 }

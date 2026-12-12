@@ -85,6 +85,11 @@ export function build() {
       removeLightDomStylesheet(indexHtml),
       "utf8",
     );
+    await writeFile(
+      resolve(generatedSourcePath, "todo-badge", "todo-badge.html"),
+      "<slot></slot>\n",
+      "utf8",
+    );
     const sharedStyles = await readFile(sharedStylesPath, "utf8");
     await Promise.all(
       [

@@ -7,7 +7,7 @@
   box-sizing: border-box;
 }
 
-.todo-badge {
+:host {
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
@@ -20,25 +20,25 @@
   white-space: nowrap;
 }
 
-.todo-badge[data-branch~="completed"] {
+:host([data-branch~="completed"]) {
   color: #17623a;
   background: #dcf7e7;
 }
 
-.todo-badge[data-branch~="pending"] {
+:host([data-branch~="pending"]) {
   color: #754800;
   background: #fff0c2;
 }
 
-.todo-badge[data-branch~="high-priority"],
-.todo-badge[data-branch~="overdue"],
-.todo-badge[data-branch~="blocked"] {
+:host([data-branch~="high-priority"]),
+:host([data-branch~="overdue"]),
+:host([data-branch~="blocked"]) {
   color: #9f1c1c;
   background: #fee2e2;
 }
 
-.todo-badge[data-branch~="medium-priority"],
-.todo-badge[data-branch~="due-today"] {
+:host([data-branch~="medium-priority"]),
+:host([data-branch~="due-today"]) {
   color: #075b8a;
   background: #dff3ff;
 }

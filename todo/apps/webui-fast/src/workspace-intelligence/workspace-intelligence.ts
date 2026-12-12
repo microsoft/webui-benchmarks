@@ -39,7 +39,87 @@ function isWorkspaceRow(
 export class WorkspaceIntelligence extends FASTElement {
   @observable intelligence: WorkspaceModel = {};
   @observable todos: Array<Record<string, unknown>> = [];
+  @observable boardHigh: Record<string, unknown> = {
+    count: 0,
+    id: "high",
+    items: [],
+    label: "High priority",
+  };
+  @observable boardMedium: Record<string, unknown> = {
+    count: 0,
+    id: "medium",
+    items: [],
+    label: "Medium priority",
+  };
+  @observable boardLow: Record<string, unknown> = {
+    count: 0,
+    id: "low",
+    items: [],
+    label: "Low priority",
+  };
+  @observable donutPendingPath = "";
+  @observable donutCompletedPath = "";
+  @observable averageTagsLabel = "";
+  @observable savedViewsLabel = "0 saved views";
+  @observable archivedLabel = "0 archived";
+  @observable scheduleSummaryLabel = "Automation schedule · Weekdays";
+  @observable nextRunLabel = "";
   private applyQueue = Promise.resolve();
+
+  override connectedCallback(): void {
+    this.syncDerivedViews(this.intelligence);
+    super.connectedCallback();
+  }
+
+  intelligenceChanged(_previous: WorkspaceModel, next: WorkspaceModel): void {
+    this.syncDerivedViews(next);
+  }
+
+  private syncDerivedViews(model: WorkspaceModel): void {
+    const columns = Array.isArray(model?.boardColumns)
+      ? model.boardColumns as Array<Record<string, unknown>>
+      : [];
+    const mapColumn = (col: Record<string, unknown>) => ({
+      ...col,
+      items: Array.isArray(col.items)
+        ? (col.items as Array<Record<string, unknown>>).map((row) => ({
+            ...row,
+            metaSummary: `${row.statusLabel} · ${row.dueLabel}`,
+          }))
+        : [],
+    });
+    const byId = new Map(columns.map((col) => [col.id, mapColumn(col)]));
+    if (byId.has("high")) this.boardHigh = byId.get("high")!;
+    if (byId.has("medium")) this.boardMedium = byId.get("medium")!;
+    if (byId.has("low")) this.boardLow = byId.get("low")!;
+
+    if (typeof model?.savedViewCount === "number") {
+      this.savedViewsLabel = `${model.savedViewCount} saved views`;
+    }
+    if (typeof model?.archivedCount === "number") {
+      this.archivedLabel = `${model.archivedCount} archived`;
+    }
+
+    const analytics = model?.analytics as Record<string, unknown> | undefined;
+    const segments = Array.isArray(analytics?.donutSegments)
+      ? analytics.donutSegments as Array<Record<string, unknown>>
+      : [];
+    const pendingSeg = segments.find((s) => s.id === "pending");
+    const completedSeg = segments.find((s) => s.id === "completed");
+    this.donutPendingPath = typeof pendingSeg?.path === "string" ? pendingSeg.path : "";
+    this.donutCompletedPath = typeof completedSeg?.path === "string" ? completedSeg.path : "";
+    this.averageTagsLabel = typeof analytics?.averageTagsDisplay === "string"
+      ? `${analytics.averageTagsDisplay} average tags per item`
+      : "";
+
+    const preview = model?.schedulePreview as Record<string, unknown> | undefined;
+    if (typeof preview?.label === "string") {
+      this.scheduleSummaryLabel = `Automation schedule · ${preview.label}`;
+    }
+    this.nextRunLabel = typeof preview?.humanized === "string"
+      ? `Next run ${preview.humanized}`
+      : "";
+  }
 
   setWorkspaceState(
     todos: Array<Record<string, unknown>>,
