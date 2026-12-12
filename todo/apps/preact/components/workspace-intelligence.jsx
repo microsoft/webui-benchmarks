@@ -145,7 +145,7 @@ export function WorkspaceIntelligence({ current, onStateChange }) {
             {model.boardColumns.map((column) => (
               <section data-priority={column.id} key={column.id}>
                 <header><h3>{column.label}</h3><span>{column.count}</span></header>
-                <ol>{column.items.map((row) => <li key={row.id}><strong>{row.title}</strong><span>{row.owner}</span><small>{row.statusLabel} · {row.dueLabel}</small></li>)}</ol>
+                <ol>{column.items.map((row) => <li key={row.id}><strong>{row.title}</strong><span>{row.owner}</span><small>{`${row.statusLabel} · ${row.dueLabel}`}</small></li>)}</ol>
               </section>
             ))}
           </div>
@@ -159,9 +159,9 @@ export function WorkspaceIntelligence({ current, onStateChange }) {
         )}
         <footer class="workspace-intelligence__automation">
           <details>
-            <summary>Automation schedule · {model.schedulePreview.label}</summary>
+            <summary>{`Automation schedule · ${model.schedulePreview.label}`}</summary>
             <label><span>Digest cadence</span><select data-action="workspace-schedule" onChange={(event) => { const { value } = event.currentTarget; void update((state) => setWorkspaceSchedule(state, value)); }} value={model.schedule}>{model.scheduleOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
-            <p>Next run {model.schedulePreview.humanized}</p>
+            <p>{`Next run ${model.schedulePreview.humanized}`}</p>
             <ol>{model.schedulePreview.dates.map((date) => <li key={date.id}>{date.label}</li>)}</ol>
           </details>
         </footer>

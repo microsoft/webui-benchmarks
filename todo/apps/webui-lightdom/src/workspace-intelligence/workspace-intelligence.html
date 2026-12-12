@@ -28,7 +28,7 @@
         data-action="workspace-search"
         placeholder="Title, owner, tag, status…"
         type="search"
-        value="{{intelligence.query}}"
+        :value="{{intelligence.query}}"
         @input="{onSearch(e)}"
       />
     </label>
@@ -37,7 +37,7 @@
       <select data-action="workspace-filter" data-facet="status" @change="{onFilter('status', e)}">
         <for each="option in intelligence.statusOptions">
           <option
-            ?selected="{{option.active}}"
+            :selected="{{option.active}}"
             value="{{option.id}}"
           >{{option.label}}</option>
         </for>
@@ -48,7 +48,7 @@
       <select data-action="workspace-filter" data-facet="priority" @change="{onFilter('priority', e)}">
         <for each="option in intelligence.priorityOptions">
           <option
-            ?selected="{{option.active}}"
+            :selected="{{option.active}}"
             value="{{option.id}}"
           >{{option.label}}</option>
         </for>
@@ -59,7 +59,7 @@
       <select data-action="workspace-filter" data-facet="assignment" @change="{onFilter('assignment', e)}">
         <for each="option in intelligence.assignmentOptions">
           <option
-            ?selected="{{option.active}}"
+            :selected="{{option.active}}"
             value="{{option.id}}"
           >{{option.label}}</option>
         </for>
@@ -70,7 +70,7 @@
       <select data-action="workspace-filter" data-facet="sort" @change="{onFilter('sort', e)}">
         <for each="option in intelligence.sortOptions">
           <option
-            ?selected="{{option.active}}"
+            :selected="{{option.active}}"
             value="{{option.id}}"
           >{{option.label}}</option>
         </for>
@@ -133,7 +133,7 @@
               <td>
                 <input
                   aria-label="Select {{row.id}}"
-                  ?checked="{{row.bulkSelected}}"
+                  :checked="{{row.bulkSelected}}"
                   data-action="workspace-row-select"
                   data-todo-id="{{row.id}}"
                   type="checkbox"
@@ -228,7 +228,7 @@
         >
           <for each="option in intelligence.scheduleOptions">
             <option
-              ?selected="{{option.active}}"
+              :selected="{{option.active}}"
               value="{{option.id}}"
             >{{option.label}}</option>
           </for>

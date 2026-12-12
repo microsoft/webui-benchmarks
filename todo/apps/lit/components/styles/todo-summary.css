@@ -7,6 +7,10 @@
   box-sizing: border-box;
 }
 
+:host {
+  display: block;
+}
+
 .todo-summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -6,6 +6,7 @@ import { ClientRouter } from "astro:transitions";
 import "../../../../shared/styles.css";
 
 const { title } = Astro.props;
+const pathname = Astro.url.pathname;
 ---
 
 <!doctype html>
@@ -27,9 +28,9 @@ const { title } = Astro.props;
           </span>
         </a>
         <nav aria-label="Workspace">
-          <a data-route-link="work" href="/dynamic">Work queue</a>
-          <a data-route-link="activity" href="/activity">Activity</a>
-          <a data-route-link="settings" href="/settings">Settings</a>
+          <a aria-current={pathname === "/dynamic" ? "page" : undefined} data-route-link="work" href="/dynamic">Work queue</a>
+          <a aria-current={pathname === "/activity" ? "page" : undefined} data-route-link="activity" href="/activity">Activity</a>
+          <a aria-current={pathname === "/settings" ? "page" : undefined} data-route-link="settings" href="/settings">Settings</a>
         </nav>
       </header>
       <slot />

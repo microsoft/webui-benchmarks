@@ -131,16 +131,30 @@
   </if>
   <if condition="intelligence.view == 'board'">
     <div class="workspace-board" data-workspace-panel="board">
-      <for each="column in intelligence.boardColumns">
-        <section data-priority="{{column.id}}" key="{{column.id}}">
-          <header><h3>{{column.label}}</h3><span>{{column.count}}</span></header>
-          <ol>
-            <for each="row in column.items">
-              <li key="{{row.id}}"><strong>{{row.title}}</strong><span>{{row.owner}}</span><small>{{row.statusLabel}} · {{row.dueLabel}}</small></li>
-            </for>
-          </ol>
-        </section>
-      </for>
+      <section data-priority="high">
+        <header><h3>{{boardHigh.label}}</h3><span>{{boardHigh.count}}</span></header>
+        <ol>
+          <for each="row in boardHigh.items">
+            <li key="{{row.id}}"><strong>{{row.title}}</strong><span>{{row.owner}}</span><small>{{row.metaSummary}}</small></li>
+          </for>
+        </ol>
+      </section>
+      <section data-priority="medium">
+        <header><h3>{{boardMedium.label}}</h3><span>{{boardMedium.count}}</span></header>
+        <ol>
+          <for each="row in boardMedium.items">
+            <li key="{{row.id}}"><strong>{{row.title}}</strong><span>{{row.owner}}</span><small>{{row.metaSummary}}</small></li>
+          </for>
+        </ol>
+      </section>
+      <section data-priority="low">
+        <header><h3>{{boardLow.label}}</h3><span>{{boardLow.count}}</span></header>
+        <ol>
+          <for each="row in boardLow.items">
+            <li key="{{row.id}}"><strong>{{row.title}}</strong><span>{{row.owner}}</span><small>{{row.metaSummary}}</small></li>
+          </for>
+        </ol>
+      </section>
     </div>
   </if>
   <if condition="intelligence.view == 'insights'">
@@ -162,12 +176,11 @@
         <h3>Status mix</h3>
         <svg aria-label="Pending and completed work" role="img" viewBox="0 0 144 124">
           <g transform="translate(72 62)">
-            <for each="segment in intelligence.analytics.donutSegments">
-              <path class="workspace-donut__{{segment.id}}" d="{{segment.path}}" key="{{segment.id}}"></path>
-            </for>
+            <path class="workspace-donut__pending" d="{{donutPendingPath}}"></path>
+            <path class="workspace-donut__completed" d="{{donutCompletedPath}}"></path>
           </g>
         </svg>
-        <p>{{intelligence.analytics.averageTagsDisplay}} average tags per item</p>
+        <p>{{averageTagsLabel}}</p>
       </section>
     </div>
   </if>
@@ -182,7 +195,7 @@
           </for>
         </select>
       </label>
-      <p>Next run {{intelligence.schedulePreview.humanized}}</p>
+      <p>{{nextRunLabel}}</p>
       <ol>
         <for each="date in intelligence.schedulePreview.dates">
           <li key="{{date.id}}">{{date.label}}</li>

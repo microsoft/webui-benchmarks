@@ -53,7 +53,7 @@ export function ActivityPage(props) {
                 setCurrent((value) => filterActivity(value, filter.id))}
               type="button"
             >
-              {filter.label}
+              {filter.label}{" "}
               <span>{filter.countLabel}</span>
             </button>
           )}

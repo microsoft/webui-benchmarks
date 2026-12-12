@@ -41,9 +41,13 @@ function initialSettings(): SettingsState {
     && "state" in payload
     && payload.state !== null
     && typeof payload.state === "object"
-    && "settings" in payload.state
   ) {
-    return payload.state.settings as SettingsState;
+    if ("settings" in payload.state && payload.state.settings !== null && typeof payload.state.settings === "object") {
+      return payload.state.settings as SettingsState;
+    }
+    if ("toggles" in payload.state && Array.isArray((payload.state as Record<string, unknown>).toggles)) {
+      return payload.state as SettingsState;
+    }
   }
   return EMPTY_SETTINGS;
 }
@@ -95,13 +99,13 @@ export class SettingsPage extends FASTElement {
     this.applySettings(settings);
   }
 
-  onClick(event: MouseEvent): void {
+  onClick(event: MouseEvent): boolean {
     const action = event.composedPath().find(
       (candidate): candidate is HTMLElement =>
         candidate instanceof HTMLElement
         && candidate.dataset.action !== undefined,
     );
-    if (action === undefined) return;
+    if (action === undefined) return true;
     const state = { settings: this.state() };
     if (action.dataset.action === "setting-density") {
       const density = action.dataset.density;
@@ -121,6 +125,7 @@ export class SettingsPage extends FASTElement {
         ).settings,
       );
     }
+    return true;
   }
 
   private state(): SettingsState {

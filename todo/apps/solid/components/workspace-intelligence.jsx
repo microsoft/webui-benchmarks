@@ -150,7 +150,7 @@ export function WorkspaceIntelligence(props) {
               {(column) => (
                 <section data-priority={column.id}>
                   <header><h3>{column.label}</h3><span>{column.count}</span></header>
-                  <ol><For each={column.items}>{(row) => <li><strong>{row.title}</strong><span>{row.owner}</span><small>{row.statusLabel} · {row.dueLabel}</small></li>}</For></ol>
+                  <ol><For each={column.items}>{(row) => <li><strong>{row.title}</strong><span>{row.owner}</span><small>{`${row.statusLabel} · ${row.dueLabel}`}</small></li>}</For></ol>
                 </section>
               )}
             </For>
@@ -165,9 +165,9 @@ export function WorkspaceIntelligence(props) {
         </Show>
         <footer class="workspace-intelligence__automation">
           <details>
-            <summary>Automation schedule · {model().schedulePreview.label}</summary>
-            <label><span>Digest cadence</span><select data-action="workspace-schedule" onChange={(event) => { const { value } = event.currentTarget; void update((state) => setWorkspaceSchedule(state, value)); }} value={model().schedule}><For each={model().scheduleOptions}>{(option) => <option value={option.id}>{option.label}</option>}</For></select></label>
-            <p>Next run {model().schedulePreview.humanized}</p>
+            <summary>{`Automation schedule · ${model().schedulePreview.label}`}</summary>
+            <label><span>Digest cadence</span><select data-action="workspace-schedule" onChange={(event) => { const { value } = event.currentTarget; void update((state) => setWorkspaceSchedule(state, value)); }} value={model().schedule}><For each={model().scheduleOptions}>{(option) => <option selected={option.active} value={option.id}>{option.label}</option>}</For></select></label>
+            <p>{`Next run ${model().schedulePreview.humanized}`}</p>
             <ol><For each={model().schedulePreview.dates}>{(date) => <li>{date.label}</li>}</For></ol>
           </details>
         </footer>

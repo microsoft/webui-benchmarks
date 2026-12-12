@@ -7,6 +7,10 @@
   box-sizing: border-box;
 }
 
+:host {
+  display: block;
+}
+
 .todo-footer {
   display: flex;
   justify-content: space-between;

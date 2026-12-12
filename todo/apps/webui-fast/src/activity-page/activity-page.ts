@@ -36,9 +36,13 @@ function initialActivity(): ActivityState {
     && "state" in payload
     && payload.state !== null
     && typeof payload.state === "object"
-    && "activity" in payload.state
   ) {
-    return payload.state.activity as ActivityState;
+    if ("activity" in payload.state && payload.state.activity !== null && typeof payload.state.activity === "object") {
+      return payload.state.activity as ActivityState;
+    }
+    if ("events" in payload.state && Array.isArray((payload.state as Record<string, unknown>).events)) {
+      return payload.state as ActivityState;
+    }
   }
   return EMPTY_ACTIVITY;
 }
@@ -88,13 +92,13 @@ export class ActivityPage extends FASTElement {
     this.applyActivity(activity);
   }
 
-  onClick(event: MouseEvent): void {
+  onClick(event: MouseEvent): boolean {
     const action = event.composedPath().find(
       (candidate): candidate is HTMLElement =>
         candidate instanceof HTMLElement
         && candidate.dataset.action !== undefined,
     );
-    if (action === undefined) return;
+    if (action === undefined) return true;
     const state = { activity: this.state() };
     if (action.dataset.action === "activity-filter") {
       const filterId = action.dataset.filter;
@@ -109,6 +113,7 @@ export class ActivityPage extends FASTElement {
     } else if (action.dataset.action === "activity-mark-read") {
       this.applyActivity(markActivityRead(state).activity);
     }
+    return true;
   }
 
   private state(): ActivityState {

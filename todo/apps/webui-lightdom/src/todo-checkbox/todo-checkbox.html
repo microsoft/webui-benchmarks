@@ -3,7 +3,7 @@
 
 <input
   aria-label="{{todo.statusLabel}}: {{todo.title}}"
-  ?checked="{{todo.completed}}"
+  :checked="{{todo.completed}}"
   class="todo-checkbox"
   data-action="toggle-completion"
   data-todo-id="{{todo.id}}"

@@ -7,7 +7,12 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { isMainModule } from "../servers/lib/cli.mjs";
 import { STATE_VARIANT_COUNT } from "../shared/contract.mjs";
-import { comparePngBuffers, readPngDimensions } from "./png-diff.mjs";
+import {
+  comparePngBuffers,
+  decodePng,
+  encodePng,
+  readPngDimensions,
+} from "./png-diff.mjs";
 import {
   buildVisualParityReport,
   formatVisualParitySummary,
@@ -27,6 +32,7 @@ const CHROMIUM_ARGS = Object.freeze([
   "--disable-gpu",
   "--disable-gpu-compositing",
   "--disable-gpu-rasterization",
+  "--disable-lcd-text",
   "--disable-partial-raster",
   "--disable-renderer-backgrounding",
   "--disable-skia-runtime-opts",
@@ -737,6 +743,76 @@ async function readRenderedVariant(page, routeKind) {
   }, routeKind);
 }
 
+async function captureStitchedFullPage(page, { stickyClearance, totalHeight, viewportHeight, viewportWidth }) {
+  const stitched = new Uint8Array(viewportWidth * totalHeight * 4);
+  const copySlice = (tileRgba, srcY, dstY, rowCount) => {
+    const rowBytes = viewportWidth * 4;
+    for (let row = 0; row < rowCount; row += 1) {
+      const srcStart = (srcY + row) * rowBytes;
+      const dstStart = (dstY + row) * rowBytes;
+      stitched.set(tileRgba.subarray(srcStart, srcStart + rowBytes), dstStart);
+    }
+  };
+  const waitFrames = async (count = 2) => {
+    await page.evaluate(
+      (n) =>
+        new Promise((resolveFrame) => {
+          let remaining = n;
+          const tick = () => {
+            remaining -= 1;
+            if (remaining <= 0) resolveFrame();
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+      count,
+    );
+  };
+
+  // Tile 0 from top (y = 0)
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await waitFrames(3);
+  const firstTile = decodePng(
+    await page.screenshot({
+      animations: "disabled",
+      caret: "hide",
+      fullPage: false,
+      type: "png",
+    }),
+  );
+  const firstRows = Math.min(firstTile.height, totalHeight);
+  copySlice(firstTile.data, 0, 0, firstRows);
+
+  let nextY = firstRows;
+  const maxScroll = Math.max(0, totalHeight - viewportHeight);
+  const cropTop = Math.min(stickyClearance, Math.floor(viewportHeight / 2));
+
+  while (nextY < totalHeight) {
+    const desiredScrollY = Math.min(Math.max(0, nextY - cropTop), maxScroll);
+    await page.evaluate((targetY) => window.scrollTo(0, targetY), desiredScrollY);
+    await waitFrames(3);
+    const actualScrollY = await page.evaluate(() => Math.round(window.scrollY));
+    const tile = decodePng(
+      await page.screenshot({
+        animations: "disabled",
+        caret: "hide",
+        fullPage: false,
+        type: "png",
+      }),
+    );
+    const srcStartY = Math.max(0, nextY - actualScrollY);
+    const availableRows = Math.min(tile.height - srcStartY, totalHeight - nextY);
+    if (availableRows <= 0) {
+      break;
+    }
+    copySlice(tile.data, srcStartY, nextY, availableRows);
+    nextY += availableRows;
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  return encodePng({ data: stitched, height: totalHeight, width: viewportWidth });
+}
+
 async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
   await page.evaluate(async () => {
     if (document.fonts && typeof document.fonts.ready?.then === "function") {
@@ -755,6 +831,54 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
       scroller.scrollLeft = 0;
     }
   });
+
+  // When a page uses CSS `content-visibility: auto` (e.g. WebUI's w-render="lazy"),
+  // Chromium's captureBeyondViewport skips painting offscreen rows. Scroll through the
+  // document first so every lazy row lays out to its real intrinsic height, then capture
+  // via viewport-scrolled tile stitching so all 100 rows are actually painted and compared.
+  const layoutMeta = fullPage
+    ? await page.evaluate(async () => {
+        const all = globalThis.__VISUAL_PARITY_QUERY_ALL__("*");
+        let hasLazyContentVisibility = false;
+        let stickyBottom = 0;
+        for (const el of all) {
+          const style = getComputedStyle(el);
+          if (style.contentVisibility === "auto") {
+            hasLazyContentVisibility = true;
+          }
+          if (style.position === "sticky") {
+            const rect = el.getBoundingClientRect();
+            if (rect.top <= 4 && rect.height > 0 && rect.width >= window.innerWidth * 0.5) {
+              stickyBottom = Math.max(stickyBottom, Math.ceil(rect.bottom));
+            }
+          }
+        }
+        if (
+          document.documentElement.scrollWidth <= window.innerWidth
+          && document.documentElement.scrollHeight > window.innerHeight
+        ) {
+          const step = Math.max(200, window.innerHeight - 160);
+          const nextFrames = () =>
+            new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+            window.scrollTo(0, y);
+            await nextFrames();
+          }
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          await nextFrames();
+          window.scrollTo(0, 0);
+          await nextFrames();
+        }
+        return {
+          hasLazyContentVisibility,
+          scrollHeight: document.documentElement.scrollHeight,
+          scrollWidth: document.documentElement.scrollWidth,
+          stickyClearance: stickyBottom > 0 ? stickyBottom + 88 : 0,
+          viewportHeight: window.innerHeight,
+          viewportWidth: window.innerWidth,
+        };
+      })
+    : null;
 
   let normalizedCount = 0;
   if (normalizeTimestamps) {
@@ -803,12 +927,24 @@ async function captureCleanScreenshot(page, { fullPage, normalizeTimestamps }) {
           requestAnimationFrame(tick);
         }),
     );
-    const png = await page.screenshot({
-      animations: "disabled",
-      caret: "hide",
-      fullPage,
-      type: "png",
-    });
+    const useStitched =
+      fullPage
+      && layoutMeta !== null
+      && layoutMeta.scrollWidth <= layoutMeta.viewportWidth
+      && layoutMeta.scrollHeight > layoutMeta.viewportHeight;
+    const png = useStitched
+      ? await captureStitchedFullPage(page, {
+          stickyClearance: layoutMeta.stickyClearance,
+          totalHeight: layoutMeta.scrollHeight,
+          viewportHeight: layoutMeta.viewportHeight,
+          viewportWidth: layoutMeta.viewportWidth,
+        })
+      : await page.screenshot({
+          animations: "disabled",
+          caret: "hide",
+          fullPage,
+          type: "png",
+        });
     return { normalizedTimestamps: normalizedCount, png };
   } finally {
     if (normalizeTimestamps) {
@@ -1419,7 +1555,49 @@ export async function captureProductStates({
           null,
           timeoutMs,
         );
-        const activityVariant = await readRenderedVariant(page, "activity");
+        let activityVariant = await readRenderedVariant(page, "activity");
+        if (activityVariant !== null && activityVariant !== targetVariant) {
+          const extra =
+            (activityVariant - targetVariant + STATE_VARIANT_COUNT)
+            % STATE_VARIANT_COUNT;
+          const adjustedTarget =
+            ((targetVariant - 1 - extra + STATE_VARIANT_COUNT)
+              % STATE_VARIANT_COUNT) + 1;
+          await runPageStep(
+            page,
+            async (ctx) => {
+              const link = ctx.q('[data-route-link="settings"]');
+              ctx.assert(link instanceof HTMLAnchorElement, "settings link missing");
+              link.click();
+              await ctx.waitFor(() => {
+                const routeEl = ctx.q('[data-route-page="settings"]');
+                return ctx.isVis(routeEl) && routeEl.hasAttribute("data-route-ready");
+              }, "settings detour for activity variant alignment");
+            },
+            null,
+            timeoutMs,
+          );
+          await alignServerRouteToVariant(baseUrl, product.id, "/activity", adjustedTarget);
+          await runPageStep(
+            page,
+            async (ctx) => {
+              const link = ctx.q('[data-route-link="activity"]');
+              ctx.assert(link instanceof HTMLAnchorElement, "activity route link missing");
+              link.click();
+              await ctx.waitFor(() => {
+                const routeEl = ctx.q('[data-route-page="activity"]');
+                return (
+                  ctx.isVis(routeEl)
+                  && routeEl.hasAttribute("data-route-ready")
+                  && ctx.qAll(".activity-event[data-event-id]").filter(ctx.isVis).length === 48
+                );
+              }, "activity route re-alignment");
+            },
+            null,
+            timeoutMs,
+          );
+          activityVariant = await readRenderedVariant(page, "activity");
+        }
         await maybeCapture("15-activity-initial", activityVariant);
 
         if (
@@ -1587,7 +1765,45 @@ export async function captureProductStates({
           null,
           timeoutMs,
         );
-        const returnVariant = await readRenderedVariant(page, "work");
+        let returnVariant = await readRenderedVariant(page, "work");
+        if (returnVariant !== null && returnVariant !== targetVariant) {
+          const extra =
+            (returnVariant - targetVariant + STATE_VARIANT_COUNT)
+            % STATE_VARIANT_COUNT;
+          const adjustedTarget =
+            ((targetVariant - 1 - extra + STATE_VARIANT_COUNT)
+              % STATE_VARIANT_COUNT) + 1;
+          await runPageStep(
+            page,
+            async (ctx) => {
+              const link = ctx.q('[data-route-link="settings"]');
+              ctx.assert(link instanceof HTMLAnchorElement, "settings link missing");
+              link.click();
+              await ctx.waitFor(() => {
+                const routeEl = ctx.q('[data-route-page="settings"]');
+                return ctx.isVis(routeEl) && routeEl.hasAttribute("data-route-ready");
+              }, "settings detour for work return alignment");
+            },
+            null,
+            timeoutMs,
+          );
+          await alignServerRouteToVariant(baseUrl, product.id, "/dynamic", adjustedTarget);
+          await runPageStep(
+            page,
+            async (ctx) => {
+              const link = ctx.q('[data-route-link="work"]');
+              ctx.assert(link instanceof HTMLAnchorElement, "work route link missing");
+              link.click();
+              await ctx.waitFor(() => {
+                const routeEl = ctx.q('[data-route-page="work"]');
+                return ctx.isVis(routeEl) && ctx.allItems().length === 100;
+              }, "work route return re-alignment");
+            },
+            null,
+            timeoutMs,
+          );
+          returnVariant = await readRenderedVariant(page, "work");
+        }
         await maybeCapture("21-work-return", returnVariant);
       }
     }
