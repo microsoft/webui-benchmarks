@@ -16,6 +16,8 @@ test(
   async () => {
     const cases = createBrowserCases([
       "webui-rust-actix",
+      "webui-aot-rust-actix",
+      "webui-aot-node-http",
       "webui-shadowdom-rust-actix",
       "webui-fast-rust-actix",
     ]);
@@ -63,16 +65,21 @@ test(
               await page.locator(
                 '[data-workspace-panel="insights"]',
               ).waitFor();
-              const partialResponse = await context.request.get(
-                `${url}/activity`,
-                { headers: { accept: "application/json" } },
-              );
-              assert.equal(partialResponse.status(), 200);
-              assert.match(
-                partialResponse.headers()["content-type"],
-                /^application\/json\b/u,
-              );
-              assert.equal((await partialResponse.json()).path, "/activity");
+              // Fetch from the page: Playwright's API request client does not
+              // negotiate HTTP/2, which the controlled Node/Bun proxy requires.
+              const partial = await page.evaluate(async () => {
+                const response = await fetch("/activity", {
+                  headers: { accept: "application/json" },
+                });
+                return {
+                  body: await response.json(),
+                  contentType: response.headers.get("content-type"),
+                  status: response.status,
+                };
+              });
+              assert.equal(partial.status, 200);
+              assert.match(partial.contentType, /^application\/json\b/u);
+              assert.equal(partial.body.path, "/activity");
               assert.deepEqual(pageErrors, []);
             } finally {
               await context.close();

@@ -27,9 +27,9 @@ import {
 import process from "node:process";
 import {
   BENCHMARK_ROOT,
-  BUILD_ROOT,
   REPOSITORY_ROOT,
   TODO_ROOT,
+  rustBinaryPath,
 } from "./paths.mjs";
 import { resolveNativeAddon } from "../../servers/lib/webui-engine.mjs";
 import { loadRuntimePins } from "../../servers/verify-runtimes.mjs";
@@ -342,18 +342,17 @@ export async function assertBuildArtifacts(cases) {
       }
     }
   }
-  const rustSelected = cases.some(
-    (benchmarkCase) => benchmarkCase.launcher.kind === "rust-actix",
+  const rustRenderers = new Set(
+    cases
+      .filter((benchmarkCase) => benchmarkCase.launcher.kind === "rust-actix")
+      .map((benchmarkCase) => benchmarkCase.launcher.renderer ?? "runtime"),
   );
-  if (rustSelected) {
-    const extension = process.platform === "win32" ? ".exe" : "";
-    const path = resolve(
-      BUILD_ROOT,
-      "release",
-      `ssr-framework-bench-todo-actix${extension}`,
-    );
-    if (!existsSync(path)) {
-      missing.push(relative(BENCHMARK_ROOT, path));
+  if (rustRenderers.size > 0) {
+    for (const renderer of rustRenderers) {
+      const path = rustBinaryPath(renderer);
+      if (!existsSync(path)) {
+        missing.push(relative(BENCHMARK_ROOT, path));
+      }
     }
     for (const benchmarkCase of cases) {
       const protocol = benchmarkCase.launcher.protocol;
@@ -410,6 +409,20 @@ export async function assertBuildArtifacts(cases) {
       missing.push(
         error instanceof Error ? error.message : String(error),
       );
+    }
+  }
+  if (
+    cases.some((benchmarkCase) => benchmarkCase.launcher.kind === "webui-aot-js")
+  ) {
+    const module = resolve(
+      TODO_ROOT,
+      "apps",
+      "webui-lightdom",
+      "dist",
+      "protocol.ssr.mjs",
+    );
+    if (!existsSync(module)) {
+      missing.push(relative(BENCHMARK_ROOT, module));
     }
   }
   if (missing.length > 0) {

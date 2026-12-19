@@ -95,12 +95,16 @@ test("patches only Cargo builds that target a local WebUI checkout", () => {
   const checkout = resolve(REPOSITORY_ROOT, "local-webui");
   const handler = resolve(checkout, "crates", "webui-handler")
     .replaceAll("\\", "\\\\");
+  const codegen = resolve(checkout, "crates", "webui-codegen-rust")
+    .replaceAll("\\", "\\\\");
   assert.deepEqual(webuiCargoArguments(["metadata"], null), ["metadata"]);
   assert.deepEqual(
     webuiCargoArguments(["metadata"], checkout),
     [
       "--config",
       `patch.crates-io.microsoft-webui-handler.path="${handler}"`,
+      "--config",
+      `patch.crates-io.microsoft-webui-codegen-rust.path="${codegen}"`,
       "metadata",
     ],
   );

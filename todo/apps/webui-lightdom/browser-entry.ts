@@ -5,11 +5,29 @@ import {
   installInteractionHydration,
   wakeInteractionHydration,
 } from "@microsoft/webui-framework/interaction-hydration.js";
-import "@microsoft/webui-framework/streaming.js";
+import { startStreaming } from "@microsoft/webui-framework/streaming-runtime.js";
+import { streamingSpans } from "@microsoft/webui-framework/streaming/spans.js";
+import { streamingStaticHosts } from "@microsoft/webui-framework/streaming/static-hosts.js";
 import {
   routePreload,
   type RoutePreload,
 } from "@microsoft/webui-delivery/router.js";
+
+// This bundle serves both the Light and Shadow DOM products. Streamed scriptless
+// Shadow hosts mount before the interaction-deferred startRuntime() runs, so the
+// Shadow + Light link style engine must be installed with the static-host runtime.
+startStreaming({
+  spans: streamingSpans,
+  staticHosts: streamingStaticHosts(() =>
+    Promise.all([
+      import("@microsoft/webui-framework/styles/link.js"),
+      import("@microsoft/webui-framework/static-hosts.js"),
+    ]).then(([{ linkStyles }, { staticHosts }]) => {
+      linkStyles();
+      staticHosts();
+    }),
+  ),
+});
 
 const benchmarkGlobal = globalThis as typeof globalThis & {
   __TODO_BENCH_FORCE_HYDRATION__?: () => Promise<void>;

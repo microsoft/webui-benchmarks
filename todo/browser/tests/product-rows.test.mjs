@@ -15,10 +15,12 @@ import {
 
 const EXPECTED_PRODUCTS = Object.freeze([
   "webui-rust-actix",
+  "webui-aot-rust-actix",
   "webui-shadowdom-rust-actix",
   "webui-fast-rust-actix",
   "webui-bun-serve",
   "webui-node-http",
+  "webui-aot-node-http",
   "sveltekit",
   "nuxt",
   "next",
@@ -31,14 +33,14 @@ const EXPECTED_PRODUCTS = Object.freeze([
   "solid",
 ]);
 
-test("browser suite contains the definitive 15 product rows", () => {
+test("browser suite contains the definitive 17 product rows", () => {
   const cases = createBrowserCases();
   assert.deepEqual(PRODUCT_ORDER, EXPECTED_PRODUCTS);
   assert.deepEqual(
     cases.map(({ productId }) => productId),
     EXPECTED_PRODUCTS,
   );
-  assert.equal(new Set(cases.map(({ productId }) => productId)).size, 15);
+  assert.equal(new Set(cases.map(({ productId }) => productId)).size, 17);
   assert.ok(
     cases.every(({ clientMode, hydration }) =>
       hydration.status !== "unsupported"
@@ -59,15 +61,17 @@ test("browser suite contains the definitive 15 product rows", () => {
   );
 });
 
-test("WebUI app filter selects the four base DOM/transport products", () => {
+test("WebUI app filter selects the Light/Shadow DOM, transport, and AOT products", () => {
   const cases = createBrowserCases(["webui"]);
   assert.deepEqual(
     cases.map(({ productId }) => productId),
     [
       "webui-rust-actix",
+      "webui-aot-rust-actix",
       "webui-shadowdom-rust-actix",
       "webui-bun-serve",
       "webui-node-http",
+      "webui-aot-node-http",
     ],
   );
   assert.ok(
@@ -129,9 +133,11 @@ test("records only native viewport hydration capabilities", () => {
     .map(({ productId }) => productId);
   assert.deepEqual(supported, [
     "webui-rust-actix",
+    "webui-aot-rust-actix",
     "webui-shadowdom-rust-actix",
     "webui-bun-serve",
     "webui-node-http",
+    "webui-aot-node-http",
     "nuxt",
     "astro",
     "vue",

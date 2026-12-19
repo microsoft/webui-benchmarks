@@ -8,7 +8,7 @@ use actix_web::http::header::{HeaderName, HeaderValue, CACHE_CONTROL, CONTENT_TY
 use actix_web::{web, App, HttpRequest, HttpResponse, HttpServer};
 use anyhow::{Context, Result};
 use bytes::{BufMut, BytesMut};
-use config::{HydrationPlugin, ResponseMode};
+use config::{HydrationPlugin, RendererKind, ResponseMode};
 use futures_core::Stream;
 use metadata::{build_metadata, Announcement, ReadyMetadata};
 use serde::Serialize;
@@ -439,8 +439,7 @@ struct RenderWorker {
 
 impl RenderWorker {
     fn new(
-        handler: Arc<WebUIHandler>,
-        protocol: Arc<Protocol>,
+        renderer: Arc<Renderer>,
         progressive_boundaries: bool,
         mut webui_states: Option<StatePool>,
     ) -> Result<Self> {
@@ -478,28 +477,18 @@ impl RenderWorker {
                                     .get_mut(index)
                                     .context("WebUI render state variant is unavailable")?;
                                 rewrite_webui_request_state(render_state, &request_timestamp)?;
-                                return drive_streaming_response(
-                                    &handler,
-                                    &protocol,
-                                    render_state,
-                                    &options,
-                                    &mut writer,
-                                )
-                                .context("WebUI streaming render failed");
+                                return renderer
+                                    .render_streaming(render_state, &options, &mut writer)
+                                    .context("WebUI streaming render failed");
                             }
                         };
                         if progressive_boundaries {
-                            drive_streaming_response(
-                                &handler,
-                                &protocol,
-                                &render_state,
-                                &options,
-                                &mut writer,
-                            )
-                            .context("WebUI streaming render failed")
+                            renderer
+                                .render_streaming(&render_state, &options, &mut writer)
+                                .context("WebUI streaming render failed")
                         } else {
-                            handler
-                                .render(&protocol, &render_state, &options, &mut writer)
+                            renderer
+                                .render(&render_state, &options, &mut writer)
                                 .context("WebUI render failed")
                         }
                     })();
@@ -648,9 +637,8 @@ struct AppState {
     cached_body: web::Bytes,
     dynamic_capacity: usize,
     fast_routes: bool,
-    handler: Arc<WebUIHandler>,
     metadata_body: web::Bytes,
-    protocol: Arc<Protocol>,
+    renderer: Arc<Renderer>,
     render_worker: Option<RenderWorker>,
     response_mode: ResponseMode,
     states: Mutex<StatePool>,
@@ -671,41 +659,105 @@ struct ErrorBody {
     message: String,
 }
 
-fn drive_streaming_response<W: FlushWriter + ?Sized>(
-    handler: &WebUIHandler,
-    protocol: &Protocol,
-    state: &Value,
-    options: &RenderOptions<'_>,
-    writer: &mut W,
-) -> webui_handler::Result<()> {
-    handler.render_streaming(protocol, state, options, writer)
+#[cfg(feature = "aot")]
+#[allow(clippy::all, unused, unused_qualifications)]
+mod webui_aot {
+    include!(concat!(env!("OUT_DIR"), "/webui_aot.rs"));
+}
+
+/// The WebUI render engine behind every route. `Runtime` interprets a
+/// `protocol.bin` loaded at startup. `Aot` calls the Light DOM render
+/// functions generated at build time by `microsoft-webui-codegen-rust`; its
+/// buffered and partial renders are fully monomorphic, while its streaming
+/// entry point decodes an embedded protocol copy and delegates to
+/// `WebUIHandler::render_streaming` (the generated code's documented behavior).
+enum Renderer {
+    Runtime {
+        handler: WebUIHandler,
+        protocol: Protocol,
+    },
+    #[cfg(feature = "aot")]
+    Aot,
+}
+
+impl Renderer {
+    fn render<W: ResponseWriter>(
+        &self,
+        state: &Value,
+        options: &RenderOptions<'_>,
+        writer: &mut W,
+    ) -> webui_handler::Result<()> {
+        match self {
+            Self::Runtime { handler, protocol } => {
+                handler.render(protocol, state, options, writer)
+            }
+            #[cfg(feature = "aot")]
+            Self::Aot => webui_aot::render(state, options, writer),
+        }
+    }
+
+    fn render_streaming<W: FlushWriter + ?Sized>(
+        &self,
+        state: &Value,
+        options: &RenderOptions<'_>,
+        writer: &mut W,
+    ) -> webui_handler::Result<()> {
+        match self {
+            Self::Runtime { handler, protocol } => {
+                handler.render_streaming(protocol, state, options, writer)
+            }
+            #[cfg(feature = "aot")]
+            Self::Aot => webui_aot::render_streaming(state, options, writer),
+        }
+    }
+
+    /// Render a partial-navigation JSON response, reporting failures as a
+    /// stable error code plus message.
+    fn render_partial(
+        &self,
+        state: &Value,
+        request_path: &str,
+        inventory: &str,
+    ) -> std::result::Result<String, (&'static str, String)> {
+        match self {
+            Self::Runtime { protocol, .. } => {
+                let state_json = serde_json::to_string(state)
+                    .map_err(|error| ("state-serialization-failed", error.to_string()))?;
+                protocol
+                    .render_partial_json(&state_json, ENTRY_ID, request_path, inventory)
+                    .map_err(|error| ("partial-render-failed", error.to_string()))
+            }
+            #[cfg(feature = "aot")]
+            Self::Aot => webui_aot::render_partial(state, ENTRY_ID, request_path, inventory)
+                .map_err(|error| ("partial-render-failed", error.to_string())),
+        }
+    }
 }
 
 fn render_html(
-    handler: &WebUIHandler,
-    protocol: &Protocol,
+    renderer: &Renderer,
     state: &Value,
     capacity: usize,
     request_path: &str,
 ) -> Result<String> {
     let mut writer = MemoryWriter::with_capacity(capacity);
     let options = RenderOptions::new(ENTRY_ID, request_path);
-    handler
-        .render(protocol, state, &options, &mut writer)
+    renderer
+        .render(state, &options, &mut writer)
         .context("WebUI render failed")?;
     Ok(writer.output)
 }
 
 fn render_streaming_html(
-    handler: &WebUIHandler,
-    protocol: &Protocol,
+    renderer: &Renderer,
     state: &Value,
     capacity: usize,
     request_path: &str,
 ) -> Result<String> {
     let mut writer = MemoryWriter::with_capacity(capacity);
     let options = RenderOptions::new(ENTRY_ID, request_path);
-    drive_streaming_response(handler, protocol, state, &options, &mut writer)
+    renderer
+        .render_streaming(state, &options, &mut writer)
         .context("WebUI streaming render failed")?;
     Ok(writer.output)
 }
@@ -1023,8 +1075,7 @@ fn string_field_mut_or_insert<'a>(
 }
 
 fn response_sizes(
-    handler: &WebUIHandler,
-    protocol: &Protocol,
+    renderer: &Renderer,
     states: &[Value],
     project_webui: bool,
     use_streaming_render: bool,
@@ -1038,9 +1089,9 @@ fn response_sizes(
             materialize_request_state(state, PROFILE_TIMESTAMP)?
         };
         let output = if use_streaming_render {
-            render_streaming_html(handler, protocol, &request_state, capacity, DYNAMIC_PATH)?
+            render_streaming_html(renderer, &request_state, capacity, DYNAMIC_PATH)?
         } else {
-            render_html(handler, protocol, &request_state, capacity, DYNAMIC_PATH)?
+            render_html(renderer, &request_state, capacity, DYNAMIC_PATH)?
         };
         capacity = capacity.max(output.len());
         lengths.push(output.len());
@@ -1059,17 +1110,31 @@ fn create_handler(plugin: HydrationPlugin) -> WebUIHandler {
     }
 }
 
+fn create_renderer(config: &ServerConfig) -> Result<Renderer> {
+    match config.renderer {
+        RendererKind::Runtime => {
+            let protocol_bytes = std::fs::read(&config.protocol_path)
+                .with_context(|| format!("Failed to read {}", config.protocol_path.display()))?;
+            let protocol = Protocol::from_protobuf(&protocol_bytes).with_context(|| {
+                format!("Failed to decode {}", config.protocol_path.display())
+            })?;
+            Ok(Renderer::Runtime {
+                handler: create_handler(config.plugin),
+                protocol,
+            })
+        }
+        #[cfg(feature = "aot")]
+        RendererKind::Aot => Ok(Renderer::Aot),
+        #[cfg(not(feature = "aot"))]
+        RendererKind::Aot => anyhow::bail!("This binary was built without the 'aot' feature"),
+    }
+}
+
 fn load_app_state(config: &ServerConfig) -> Result<(web::Data<AppState>, ReadyMetadata<'static>)> {
-    let protocol_bytes = std::fs::read(&config.protocol_path)
-        .with_context(|| format!("Failed to read {}", config.protocol_path.display()))?;
-    let protocol = Arc::new(
-        Protocol::from_protobuf(&protocol_bytes)
-            .with_context(|| format!("Failed to decode {}", config.protocol_path.display()))?,
-    );
+    let renderer = Arc::new(create_renderer(config)?);
     let state_bytes = std::fs::read(&config.states_path)
         .with_context(|| format!("Failed to read {}", config.states_path.display()))?;
     let mut states = parse_states(&state_bytes)?;
-    let handler = Arc::new(create_handler(config.plugin));
     let project_webui = config.plugin == HydrationPlugin::WebUi;
     if project_webui {
         for state in &mut states.variants {
@@ -1083,8 +1148,7 @@ fn load_app_state(config: &ServerConfig) -> Result<(web::Data<AppState>, ReadyMe
     // progressive-suite-only) Stream completion path below.
     let use_streaming_render = project_webui && config.response_mode == ResponseMode::Progressive;
     let (lengths, dynamic_capacity) = response_sizes(
-        &handler,
-        &protocol,
+        &renderer,
         &states.variants,
         project_webui,
         use_streaming_render,
@@ -1096,34 +1160,22 @@ fn load_app_state(config: &ServerConfig) -> Result<(web::Data<AppState>, ReadyMe
         materialize_request_state(&states.variants[0], &cached_timestamp)?
     };
     let cached_body = web::Bytes::from(if use_streaming_render {
-        render_streaming_html(
-            &handler,
-            &protocol,
-            &cached_state,
-            dynamic_capacity,
-            CACHED_PATH,
-        )?
+        render_streaming_html(&renderer, &cached_state, dynamic_capacity, CACHED_PATH)?
     } else {
-        render_html(
-            &handler,
-            &protocol,
-            &cached_state,
-            dynamic_capacity,
-            CACHED_PATH,
-        )?
+        render_html(&renderer, &cached_state, dynamic_capacity, CACHED_PATH)?
     });
     let browser_assets = load_browser_assets()?;
     let metadata = build_metadata(
         lengths,
         cached_body.len(),
         config.plugin.app_id(),
+        config.renderer,
         config.response_mode,
     );
     let metadata_body = web::Bytes::from(serde_json::to_vec(&metadata)?);
     let render_worker = if config.response_mode == ResponseMode::Progressive {
         Some(RenderWorker::new(
-            Arc::clone(&handler),
-            Arc::clone(&protocol),
+            Arc::clone(&renderer),
             project_webui,
             project_webui.then(|| states.clone()),
         )?)
@@ -1140,9 +1192,8 @@ fn load_app_state(config: &ServerConfig) -> Result<(web::Data<AppState>, ReadyMe
             cached_body,
             dynamic_capacity,
             fast_routes: config.plugin == HydrationPlugin::FastV3,
-            handler,
             metadata_body,
-            protocol,
+            renderer,
             render_worker,
             response_mode: config.response_mode,
             states: Mutex::new(states),
@@ -1414,24 +1465,10 @@ async fn dynamic(request: HttpRequest, state: web::Data<AppState>) -> HttpRespon
                 .get("x-webui-inventory")
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or_default();
-            let state_json = match serde_json::to_string(render_state) {
-                Ok(value) => value,
-                Err(error) => {
-                    return HttpResponse::InternalServerError()
-                        .insert_header((CONTENT_TYPE, JSON_CONTENT_TYPE))
-                        .insert_header((CACHE_CONTROL, DYNAMIC_CACHE_CONTROL))
-                        .json(ErrorBody {
-                            code: "state-serialization-failed",
-                            message: error.to_string(),
-                        });
-                }
-            };
-            return match state.protocol.render_partial_json(
-                &state_json,
-                ENTRY_ID,
-                request_path,
-                inventory,
-            ) {
+            return match state
+                .renderer
+                .render_partial(render_state, request_path, inventory)
+            {
                 Ok(output) => HttpResponse::Ok()
                     .insert_header((CONTENT_TYPE, JSON_CONTENT_TYPE))
                     .insert_header((CACHE_CONTROL, DYNAMIC_CACHE_CONTROL))
@@ -1441,19 +1478,15 @@ async fn dynamic(request: HttpRequest, state: web::Data<AppState>) -> HttpRespon
                         state.variant_headers[index].clone(),
                     ))
                     .body(output),
-                Err(error) => HttpResponse::InternalServerError()
+                Err((code, message)) => HttpResponse::InternalServerError()
                     .insert_header((CONTENT_TYPE, JSON_CONTENT_TYPE))
                     .insert_header((CACHE_CONTROL, DYNAMIC_CACHE_CONTROL))
-                    .json(ErrorBody {
-                        code: "partial-render-failed",
-                        message: error.to_string(),
-                    }),
+                    .json(ErrorBody { code, message }),
             };
         }
         if state.response_mode == ResponseMode::Complete {
             let output = match render_html(
-                &state.handler,
-                &state.protocol,
+                &state.renderer,
                 render_state,
                 state.dynamic_capacity,
                 request_path,

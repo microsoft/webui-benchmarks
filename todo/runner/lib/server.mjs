@@ -12,7 +12,11 @@ import {
   productionEntry,
 } from "./metadata.mjs";
 import { spawnManagedProcess } from "./process-tree.mjs";
-import { BENCHMARK_ROOT, BUILD_ROOT, bunServeBinaryPath } from "./paths.mjs";
+import {
+  BENCHMARK_ROOT,
+  bunServeBinaryPath,
+  rustBinaryPath,
+} from "./paths.mjs";
 import { resolveNativeAddon } from "../../servers/lib/webui-engine.mjs";
 
 const SERVER_SCHEMA = "webui.ssr-todo-server/v1";
@@ -363,15 +367,6 @@ async function fullStackServer(benchmarkCase, options) {
   };
 }
 
-function rustBinaryPath() {
-  const extension = process.platform === "win32" ? ".exe" : "";
-  return resolve(
-    BUILD_ROOT,
-    "release",
-    `ssr-framework-bench-todo-actix${extension}`,
-  );
-}
-
 function runtimeCommand(benchmarkCase) {
   const entry = resolve(
     BENCHMARK_ROOT,
@@ -447,8 +442,11 @@ export async function launchCaseServer(
     if (!browserTls && benchmarkCase.responseMode !== undefined) {
       args.push("--response-mode", benchmarkCase.responseMode);
     }
+    if (benchmarkCase.launcher.renderer === "aot") {
+      args.push("--renderer", "aot");
+    }
     return announcedServer(
-      rustBinaryPath(),
+      rustBinaryPath(benchmarkCase.launcher.renderer),
       args,
       {
         cwd: BENCHMARK_ROOT,
@@ -477,7 +475,7 @@ export async function launchCaseServer(
           ),
         }),
   };
-  if (benchmarkCase.appId === "webui") {
+  if (benchmarkCase.launcher.kind === "webui-runtime") {
     env.WEBUI_ADDON_PATH = (await resolveNativeAddon()).path;
   }
   return announcedServer(runtime.command, runtime.args, {
@@ -522,6 +520,26 @@ export function assertServerMetadata(benchmarkCase, metadata) {
     throw new Error(`${benchmarkCase.id} must expose all 32 state variants`);
   }
   const isNativeAddonCase = benchmarkCase.launcher?.kind === "webui-runtime";
+  if (
+    benchmarkCase.launcher?.kind === "webui-aot-js"
+    && (
+      metadata.addonCapability?.supported !== true
+      || metadata.addonCapability?.kind !== "aot-js"
+    )
+  ) {
+    throw new Error(
+      `${benchmarkCase.id} must render through the generated AOT JS module`,
+    );
+  }
+  if (
+    benchmarkCase.launcher?.kind === "rust-actix"
+    && benchmarkCase.launcher.renderer === "aot"
+    && metadata.addonCapability?.kind !== "aot-rust"
+  ) {
+    throw new Error(
+      `${benchmarkCase.id} must render through the generated AOT Rust module`,
+    );
+  }
   if (
     isNativeAddonCase
     && (

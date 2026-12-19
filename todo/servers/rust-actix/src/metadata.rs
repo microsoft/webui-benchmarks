@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-use crate::config::ResponseMode;
+use crate::config::{RendererKind, ResponseMode};
 use crate::{SERVER_SCHEMA, STATE_VARIANT_COUNT};
 use serde::Serialize;
 
@@ -71,6 +71,7 @@ pub(crate) fn build_metadata(
     lengths: Vec<usize>,
     cached: usize,
     app_id: &'static str,
+    renderer: RendererKind,
     response_mode: ResponseMode,
 ) -> ReadyMetadata<'static> {
     let minimum = lengths.iter().copied().min().unwrap_or_default();
@@ -78,7 +79,10 @@ pub(crate) fn build_metadata(
     ReadyMetadata {
         addon_capability: AddonCapability {
             fallback: "not-applicable",
-            kind: "native-rust",
+            kind: match renderer {
+                RendererKind::Runtime => "native-rust",
+                RendererKind::Aot => "aot-rust",
+            },
             path: None,
             required: false,
             supported: true,
@@ -109,9 +113,9 @@ pub(crate) fn build_metadata(
         state_variant_count: STATE_VARIANT_COUNT,
         status: "ready",
         streaming: match response_mode {
-            // The complete suite always renders through WebUIHandler::render
-            // and publishes one fully collected response for every WebUI
-            // family case (Light DOM, Shadow DOM, and FAST V3 alike).
+            // The complete suite publishes one fully collected response for
+            // every WebUI family case (Light DOM, Shadow DOM, and FAST V3
+            // alike), whether rendered by WebUIHandler or generated AOT code.
             ResponseMode::Complete => "buffered",
             ResponseMode::Progressive => {
                 if app_id == "webui" {
@@ -128,13 +132,13 @@ pub(crate) fn build_metadata(
 #[cfg(test)]
 mod tests {
     use super::build_metadata;
-    use crate::config::ResponseMode;
+    use crate::config::{RendererKind, ResponseMode};
     use crate::STATE_VARIANT_COUNT;
 
     #[test]
     fn metadata_reports_runtime_cache_and_response_sizes() {
         let lengths = (100..100 + STATE_VARIANT_COUNT).collect::<Vec<_>>();
-        let metadata = build_metadata(lengths, 99, "webui", ResponseMode::Progressive);
+        let metadata = build_metadata(lengths, 99, "webui", RendererKind::Runtime, ResponseMode::Progressive);
         assert_eq!(metadata.runtime_id, "rust");
         assert_eq!(metadata.server_id, "actix");
         assert_eq!(metadata.app_id, "webui");
@@ -149,6 +153,20 @@ mod tests {
             100 + STATE_VARIANT_COUNT - 1
         );
         assert!(metadata.addon_capability.supported);
+        assert_eq!(metadata.addon_capability.kind, "native-rust");
+    }
+
+    #[test]
+    fn metadata_identifies_the_aot_renderer() {
+        let metadata = build_metadata(
+            vec![100; STATE_VARIANT_COUNT],
+            99,
+            "webui",
+            RendererKind::Aot,
+            ResponseMode::Progressive,
+        );
+        assert_eq!(metadata.addon_capability.kind, "aot-rust");
+        assert_eq!(metadata.streaming, "progressive-boundaries");
     }
 
     #[test]
@@ -157,6 +175,7 @@ mod tests {
             vec![100; STATE_VARIANT_COUNT],
             99,
             "webui-fast",
+            RendererKind::Runtime,
             ResponseMode::Progressive,
         );
         assert_eq!(metadata.app_id, "webui-fast");
@@ -169,6 +188,7 @@ mod tests {
             vec![100; STATE_VARIANT_COUNT],
             99,
             "webui",
+            RendererKind::Runtime,
             ResponseMode::Complete,
         );
         assert_eq!(webui.streaming, "buffered");
@@ -177,6 +197,7 @@ mod tests {
             vec![100; STATE_VARIANT_COUNT],
             99,
             "webui-fast",
+            RendererKind::Runtime,
             ResponseMode::Complete,
         );
         assert_eq!(fast.streaming, "buffered");

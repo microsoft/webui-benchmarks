@@ -117,7 +117,7 @@ export async function resolveNativeAddon(explicitPath = undefined) {
   );
 }
 
-function assertRuntime(runtimeId) {
+export function assertRuntime(runtimeId) {
   if (!runtimeAvailable(runtimeId)) {
     throw new UnsupportedRuntimeError(
       "runtime-unavailable",
@@ -136,8 +136,13 @@ function nativeLoadError(runtimeId, addonPath, cause) {
   );
 }
 
-function streamWebuiResponse(protocol, state, requestPath) {
-  const session = protocol.streamResponse({ requestPath });
+/**
+ * Drive a WebUI streaming session in document order, committing every
+ * boundary as final the moment it is reached. All benchmark data is ready
+ * before the response starts, so in-order commits are the fastest correct
+ * delivery: out-of-order deferral would only add placeholder and patch bytes.
+ */
+export function streamWebuiSession(session, state) {
   let started = false;
   let step;
   return new ReadableStream({
@@ -223,10 +228,9 @@ export async function createWebuiRouteController({
       return protocol.render(createWebuiRenderState(state), { requestPath });
     },
     renderStream(state, requestPath) {
-      return streamWebuiResponse(
-        protocol,
+      return streamWebuiSession(
+        protocol.streamResponse({ requestPath }),
         createWebuiRenderState(state),
-        requestPath,
       );
     },
     renderPartial(state, requestPath, inventoryHex) {

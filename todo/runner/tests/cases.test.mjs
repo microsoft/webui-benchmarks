@@ -18,10 +18,12 @@ import { createBuildPlan } from "../lib/builds.mjs";
 
 const EXPECTED_ROWS = Object.freeze([
   "webui-rust-actix",
+  "webui-aot-rust-actix",
   "webui-shadowdom-rust-actix",
   "webui-fast-rust-actix",
   "webui-bun-serve",
   "webui-node-http",
+  "webui-aot-node-http",
   "sveltekit",
   "nuxt",
   "next",
@@ -34,10 +36,10 @@ const EXPECTED_ROWS = Object.freeze([
   "solid",
 ]);
 
-test("official matrix publishes exactly the 15 approved rows in order", () => {
+test("official matrix publishes exactly the 17 approved rows in order", () => {
   const matrix = createCaseMatrix();
   assert.equal(matrix.length, OFFICIAL_CASE_COUNT);
-  assert.equal(matrix.length, 15);
+  assert.equal(matrix.length, 17);
   assert.deepEqual(
     matrix.map((benchmarkCase) => benchmarkCase.id),
     EXPECTED_ROWS,
@@ -46,6 +48,42 @@ test("official matrix publishes exactly the 15 approved rows in order", () => {
     matrix.every(
       (benchmarkCase) => benchmarkCase.matrixId === OFFICIAL_MATRIX_ID,
     ),
+  );
+});
+
+test("AOT rows render the Light DOM app without the runtime interpreter or addon", () => {
+  const progressive = createCaseMatrix();
+  const complete = createCaseMatrix({ responseMode: RESPONSE_MODES.complete });
+  const rust = progressive.find(({ id }) => id === "webui-aot-rust-actix");
+  const node = progressive.find(({ id }) => id === "webui-aot-node-http");
+  assert.deepEqual(rust.launcher, { kind: "rust-actix", renderer: "aot" });
+  assert.deepEqual(node.launcher, {
+    entry: "node-http-aot.mjs",
+    kind: "webui-aot-js",
+  });
+  assert.match(rust.renderer, /embedded protocol via WebUIHandler/u);
+  assert.match(
+    complete.find(({ id }) => id === rust.id).renderer,
+    /generated AOT/u,
+  );
+  assert.match(
+    complete.find(({ id }) => id === node.id).renderer,
+    /AOT JS renderToBytes/u,
+  );
+  const commands = createBuildPlan([rust, node], { localWebui: false })
+    .map((entry) => entry.display);
+  assert.ok(
+    commands.includes(
+      "cargo build --release -p ssr-framework-bench-todo-actix --features aot --bin ssr-framework-bench-todo-actix-aot",
+    ),
+  );
+  assert.equal(
+    commands.includes("cargo build --release -p ssr-framework-bench-todo-actix"),
+    false,
+  );
+  assert.equal(
+    commands.includes("cargo build --release -p microsoft-webui-node"),
+    false,
   );
 });
 
@@ -170,7 +208,9 @@ test("framework rows keep their own production servers", () => {
 
 test("WebUI runtime rows use Light DOM while FAST V3 remains distinct", () => {
   const webui = createCaseMatrix().filter(
-    (benchmarkCase) => benchmarkCase.productKind === PRODUCT_KINDS.webui,
+    (benchmarkCase) =>
+      benchmarkCase.productKind === PRODUCT_KINDS.webui
+      && !benchmarkCase.id.startsWith("webui-aot-"),
   );
   assert.deepEqual(
     webui.map((benchmarkCase) => benchmarkCase.transport),
@@ -219,7 +259,7 @@ test("WebUI runtime rows use Light DOM while FAST V3 remains distinct", () => {
 
 test("assertCaseMatrix rejects any deviation from the official contract", () => {
   const matrix = createCaseMatrix();
-  assert.throws(() => assertCaseMatrix(matrix.slice(1)), /exactly 15 rows/u);
+  assert.throws(() => assertCaseMatrix(matrix.slice(1)), /exactly 17 rows/u);
   assert.throws(
     () =>
       assertCaseMatrix([
@@ -322,9 +362,10 @@ test("case filtering accepts ids, kinds, app ids, and wildcards", () => {
   assert.equal(filterCases(matrix, ["react-tanstack"]).length, 1);
   assert.equal(filterCases(matrix, ["renderer"]).length, 6);
   assert.equal(filterCases(matrix, ["framework"]).length, 4);
-  assert.equal(filterCases(matrix, ["runtime"]).length, 5);
-  assert.equal(filterCases(matrix, ["webui-*"]).length, 5);
-  assert.equal(filterCases(matrix, []).length, 15);
+  assert.equal(filterCases(matrix, ["runtime"]).length, 7);
+  assert.equal(filterCases(matrix, ["webui-*"]).length, 7);
+  assert.equal(filterCases(matrix, ["webui-aot-*"]).length, 2);
+  assert.equal(filterCases(matrix, []).length, 17);
   assert.throws(() => filterCases(matrix, ["does-not-exist"]), /No benchmark/u);
 });
 
