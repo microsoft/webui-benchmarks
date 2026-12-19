@@ -11,6 +11,8 @@ const sourcePath = resolve(here, "src");
 const outputPath = resolve(here, "dist");
 const generatedSourcePath = resolve(outputPath, "src");
 const protocolPath = resolve(outputPath, "protocol.bin");
+const jsSsrPath = resolve(outputPath, "protocol.ssr.mjs");
+const jsSsrDeclarationPath = resolve(outputPath, "protocol.ssr.d.mts");
 const browserStylesPath = resolve(outputPath, "browser", "styles.css");
 const linkedStylesPath = resolve(outputPath, "browser", "light");
 const stylesPath = resolve(here, "..", "..", "shared", "styles.css");
@@ -41,6 +43,7 @@ export function build() {
       css: "link",
       cssBundle: true,
       dom: "light",
+      emitJsSsr: true,
       entry: "index.html",
       minify: true,
       plugin: "webui",
@@ -48,12 +51,15 @@ export function build() {
     await mkdir(dirname(browserStylesPath), { recursive: true });
     await Promise.all([
       writeFile(protocolPath, result.protocol),
+      writeFile(jsSsrPath, result.jsSsr, "utf8"),
+      writeFile(jsSsrDeclarationPath, result.jsSsrDeclaration, "utf8"),
       writeFile(browserStylesPath, css, "utf8"),
       writeCssFiles(result.cssFiles),
     ]);
     return {
       css,
       cssFiles: result.cssFiles,
+      jsSsrPath,
       protocol: result.protocol,
       protocolPath,
     };

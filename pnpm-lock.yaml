@@ -213,14 +213,14 @@ importers:
         specifier: 3.1.4
         version: 3.1.4
       '@microsoft/webui':
-        specifier: 3.5.1
-        version: 3.5.1
+        specifier: 3.6.1
+        version: 3.6.1
       '@microsoft/webui-delivery':
-        specifier: 3.5.1
-        version: 3.5.1
+        specifier: 3.6.1
+        version: 3.6.1
       '@microsoft/webui-framework':
-        specifier: 3.5.1
-        version: 3.5.1
+        specifier: 3.6.1
+        version: 3.6.1
       '@solidjs/router':
         specifier: 2.0.1
         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
@@ -1260,44 +1260,44 @@ packages:
   '@microsoft/fast-element@3.1.4':
     resolution: {integrity: sha512-HiMkg6p4FtJjUpWWf9L8PZDLTwh1eJ5VoxQPc0GZRqnsjn6fkkDMc10QRclwcqeqjIfalSY3ZScqf2YcTEqkzw==}
 
-  '@microsoft/webui-darwin-arm64@3.5.1':
-    resolution: {integrity: sha512-Nd+aLr6LWOAVhXhYlTNRa3zmEXU1Otyylkvd34yOFBaaiGvXFvZFjXyRWDmfzRoVgbr4BR88AvnUWv/yYRmBYw==}
+  '@microsoft/webui-darwin-arm64@3.6.1':
+    resolution: {integrity: sha512-3ht6jNXNUAKfQgpy329rwVZN4o3ThWetVBqJgdAyVkFN23YcuMLXCLEUsuI1IaRuLbg54e8ockDpVUcdI1OKuw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@microsoft/webui-darwin-x64@3.5.1':
-    resolution: {integrity: sha512-ace5cNMz72ylS3kFU84WGDA+ruT2H89nlDCSa3JQRvNZ4dzqfUYZWaY7uiWMI2aTTmNgF3XCKFh6MudOz+MFvQ==}
+  '@microsoft/webui-darwin-x64@3.6.1':
+    resolution: {integrity: sha512-T2PKe85IA/DSpQD8H3Ztg/eUgBzC8nSF5MKNwpBxzHHWosngOU3zt6gaE+Jmfd5l/JhbLiDcLg3ESO0mZxeEJA==}
     cpu: [x64]
     os: [darwin]
 
-  '@microsoft/webui-delivery@3.5.1':
-    resolution: {integrity: sha512-Wo2q+y3XqsrgQ/qaCXUzyienta7gveQ78NhC9uCYkMakpAMWyrXf6cDZPlbCPWzIQtDX6uOYZ26Pemet4sbRlw==}
+  '@microsoft/webui-delivery@3.6.1':
+    resolution: {integrity: sha512-0bOpS8g5XMuhxiwmzmhGUTCXMR+E1/Imijx/hR+7pDsm+Kf/Puk/ChIujbUhXiKNoGsqUBo3ddaHlKpkLcod2Q==}
 
-  '@microsoft/webui-framework@3.5.1':
-    resolution: {integrity: sha512-Gt6w4NqARc9HSQFcw/XOV2um5lHhdhkL7f4spwyXPLKiqtLmbBbgzcNN1ymKFKRXo/Hi1qxyYfVCKuDGTiJJ9Q==}
+  '@microsoft/webui-framework@3.6.1':
+    resolution: {integrity: sha512-mzeAsZ09GyCAYPOYf40L6dDTSP8MkbUvMFPCEian3b14H/CPQIyk3E6SlJenPInmV5xsrpWX4LuvACELcp4XwQ==}
 
-  '@microsoft/webui-linux-arm64@3.5.1':
-    resolution: {integrity: sha512-1Wsx+BT8jACBvbdtRfzstTTeook1a5AP7gLIsRa0ByOViFOUhb2Jv7XdInfNLZF+WnxKGcWNyvtmce2rieKhJw==}
+  '@microsoft/webui-linux-arm64@3.6.1':
+    resolution: {integrity: sha512-X1sLbaoZCH/51hDCR0tJI0jRqn2dkrTY5IVsKXOSPGnnEOoEy9tC+sfU/IzeYVBf3tt+gz/dCzEx7LEDAWwcPw==}
     cpu: [arm64]
     os: [linux]
 
-  '@microsoft/webui-linux-x64@3.5.1':
-    resolution: {integrity: sha512-zcTUKZXAQhrkahj02y5+ibed53Vjnzq3+sG6hdhhGmFFvqjm35iSziMD+D22HNLYzWcjHzD+ji5sOiwmLDFBeA==}
+  '@microsoft/webui-linux-x64@3.6.1':
+    resolution: {integrity: sha512-L7bpTiUQkejmQTTdUgPzbCV4vgxaEA4wJYXtDkVrXNk9jx8CtyGpqe6BL3jT68aweXIxq2km/CQVYl5Hrm+HKA==}
     cpu: [x64]
     os: [linux]
 
-  '@microsoft/webui-win32-arm64@3.5.1':
-    resolution: {integrity: sha512-hq2ERbtQQ7tNmAVST8PSPtxSTgMvsA0x7LGSJIiFSXnQ9xKrBcFDYJFukvwWWfTLmGMFCbArcCnoFT3RrWq2GQ==}
+  '@microsoft/webui-win32-arm64@3.6.1':
+    resolution: {integrity: sha512-2bsfBlh85XRrKy371SUau63BYl76snLq1cBG+HxgDip0MH8O4h9Qj4y06xtFsgv6QOW0tW3X4vyAeAFwDO1L9Q==}
     cpu: [arm64]
     os: [win32]
 
-  '@microsoft/webui-win32-x64@3.5.1':
-    resolution: {integrity: sha512-E4MgUUR7HOMqgOKSBY5ZxNgp/sp5WQnZKaPT5AIqYayrVoSiQuHttLiFeNDabZk4evS2sWIm4WeX8nO3H2aZeg==}
+  '@microsoft/webui-win32-x64@3.6.1':
+    resolution: {integrity: sha512-FUkSd6isvTC+LMOhLUxNZcgQRPa8yc4+vCkZryvRYddYcZ7E+xkW6QEkuNtGHvtouiYaTc+PlhLFQDbAxW84Cg==}
     cpu: [x64]
     os: [win32]
 
-  '@microsoft/webui@3.5.1':
-    resolution: {integrity: sha512-0LcErrBUoKUXAVGVlYTc3zVdIAkYUk/sUjiJNgFl5yXbzXLl0s9wOWWzX1SoJB5Ir96EEZaL5j+tudkuXk9zhg==}
+  '@microsoft/webui@3.6.1':
+    resolution: {integrity: sha512-dnHvAdRNQGSM9yjV5ihoBkZDo1u+xSumhYNyPg9WxlMFUKASjxPRT8hqw+2PgelLNJO7VNxU6J/S62ObEjKOLw==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -6029,36 +6029,36 @@ snapshots:
 
   '@microsoft/fast-element@3.1.4': {}
 
-  '@microsoft/webui-darwin-arm64@3.5.1':
+  '@microsoft/webui-darwin-arm64@3.6.1':
     optional: true
 
-  '@microsoft/webui-darwin-x64@3.5.1':
+  '@microsoft/webui-darwin-x64@3.6.1':
     optional: true
 
-  '@microsoft/webui-delivery@3.5.1': {}
+  '@microsoft/webui-delivery@3.6.1': {}
 
-  '@microsoft/webui-framework@3.5.1': {}
+  '@microsoft/webui-framework@3.6.1': {}
 
-  '@microsoft/webui-linux-arm64@3.5.1':
+  '@microsoft/webui-linux-arm64@3.6.1':
     optional: true
 
-  '@microsoft/webui-linux-x64@3.5.1':
+  '@microsoft/webui-linux-x64@3.6.1':
     optional: true
 
-  '@microsoft/webui-win32-arm64@3.5.1':
+  '@microsoft/webui-win32-arm64@3.6.1':
     optional: true
 
-  '@microsoft/webui-win32-x64@3.5.1':
+  '@microsoft/webui-win32-x64@3.6.1':
     optional: true
 
-  '@microsoft/webui@3.5.1':
+  '@microsoft/webui@3.6.1':
     optionalDependencies:
-      '@microsoft/webui-darwin-arm64': 3.5.1
-      '@microsoft/webui-darwin-x64': 3.5.1
-      '@microsoft/webui-linux-arm64': 3.5.1
-      '@microsoft/webui-linux-x64': 3.5.1
-      '@microsoft/webui-win32-arm64': 3.5.1
-      '@microsoft/webui-win32-x64': 3.5.1
+      '@microsoft/webui-darwin-arm64': 3.6.1
+      '@microsoft/webui-darwin-x64': 3.6.1
+      '@microsoft/webui-linux-arm64': 3.6.1
+      '@microsoft/webui-linux-x64': 3.6.1
+      '@microsoft/webui-win32-arm64': 3.6.1
+      '@microsoft/webui-win32-x64': 3.6.1
 
   '@minimistjs/subarg@1.0.0':
     dependencies:

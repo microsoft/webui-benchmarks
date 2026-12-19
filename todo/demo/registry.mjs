@@ -11,12 +11,17 @@ export const DEMO_REGISTRY_SCHEMA = "webui.ssr-todo-demo-registry/v1";
 /**
  * The demo hosts one server per todo application, not one server per official
  * benchmark row. The official matrix measures the Light DOM WebUI application
- * on Actix, Bun, and Node; the demo keeps only its canonical Rust/Actix
+ * on Actix, Bun, and Node (runtime and AOT renderers); the demo keeps only its canonical Rust/Actix
  * host so every hosted product is a distinct application rather than a repeated
  * one.
  */
 const ALTERNATE_RUNTIME_HOSTS = Object.freeze(
-  new Set(["webui-bun-serve", "webui-node-http"]),
+  new Set([
+    "webui-aot-node-http",
+    "webui-aot-rust-actix",
+    "webui-bun-serve",
+    "webui-node-http",
+  ]),
 );
 
 /**

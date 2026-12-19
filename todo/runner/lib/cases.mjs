@@ -6,7 +6,7 @@ import { webuiReleaseVersion } from "../../shared/webui-dependency.mjs";
 export const OFFICIAL_MATRIX_ID = "official-ssr-matrix";
 export const HEADLINE_INPUT_POLICY = "request-timestamped-input";
 export const NATURAL_PAYLOAD_POLICY = "natural";
-export const OFFICIAL_CASE_COUNT = 15;
+export const OFFICIAL_CASE_COUNT = 17;
 
 export const PRODUCT_KINDS = Object.freeze({
   framework: "framework-server",
@@ -111,6 +111,12 @@ const COMPLETE_RENDERER_OVERRIDES = Object.freeze({
   },
   solid: { renderer: "@solidjs/web renderToString" },
   vue: { renderer: "@vue/server-renderer renderToString" },
+  "webui-aot-node-http": {
+    renderer: "@microsoft/webui AOT JS renderToBytes (Light DOM, zero-addon)",
+  },
+  "webui-aot-rust-actix": {
+    renderer: "webui-codegen-rust render (Rust, generated AOT)",
+  },
   "webui-bun-serve": {
     renderer:
       "@microsoft/webui Protocol.render (Light DOM, request-materialized Node-API state)",
@@ -224,6 +230,23 @@ function officialCases() {
     }),
     freezeCase({
       appId: "webui",
+      buildIds: ["webui", "state-pool", "rust-actix-aot"],
+      id: "webui-aot-rust-actix",
+      label: "WebUI / Light DOM / AOT Rust / Actix",
+      launcher: { kind: "rust-actix", renderer: "aot" },
+      productKind: PRODUCT_KINDS.webui,
+      // Generated AOT Rust renders complete responses through monomorphic
+      // code, but its render_streaming decodes the embedded protocol and
+      // delegates to WebUIHandler, so this progressive row is disclosed as such.
+      renderer:
+        "webui-codegen-rust render_streaming (Rust, embedded protocol via WebUIHandler)",
+      runtimeId: "rust",
+      serverId: "actix",
+      streaming: "progressive-boundaries",
+      transport: "actix-web",
+    }),
+    freezeCase({
+      appId: "webui",
       buildIds: [
         "webui-shadowdom",
         "state-pool",
@@ -279,6 +302,20 @@ function officialCases() {
       label: "WebUI / Light DOM / Node node:http",
       runtimeId: "node",
       serverId: "node-http",
+      transport: NODE_HTTP_TRANSPORT,
+    }),
+    freezeCase({
+      appId: "webui",
+      buildIds: ["webui"],
+      id: "webui-aot-node-http",
+      label: "WebUI / Light DOM / AOT JS / Node node:http",
+      launcher: { entry: "node-http-aot.mjs", kind: "webui-aot-js" },
+      productKind: PRODUCT_KINDS.webui,
+      renderer:
+        "@microsoft/webui AOT JS streamResponse (Light DOM, zero-addon)",
+      runtimeId: "node",
+      serverId: "node-http",
+      streaming: "progressive-boundaries",
       transport: NODE_HTTP_TRANSPORT,
     }),
     frameworkCase({
@@ -350,7 +387,7 @@ function officialCases() {
 }
 
 /**
- * Build the official 15-row matrix for one response-mode suite. Product
+ * Build the official 17-row matrix for one response-mode suite. Product
  * identity (case id, appId, productKind, transport, runtimeId, serverId)
  * never changes between suites: only the response contract (renderer label,
  * streaming label, and the launcher's `responseMode` hint consumed by

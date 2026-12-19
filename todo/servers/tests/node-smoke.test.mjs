@@ -12,6 +12,7 @@ import {
 } from "../../shared/observation.mjs";
 import { assertValidObservation } from "../../shared/validator.mjs";
 import { startNodeHttpWebuiServer } from "../node-http.mjs";
+import { startNodeHttpWebuiAotServer } from "../node-http-aot.mjs";
 import { startNodeRendererServer } from "../node-renderer.mjs";
 import {
   CACHED_CACHE_CONTROL,
@@ -41,7 +42,11 @@ async function assertHtmlResponse(response, cacheMode) {
   };
 }
 
-async function validateWebuiServer(server, expectedServerId) {
+async function validateWebuiServer(
+  server,
+  expectedServerId,
+  expectedAddon = { fallback: "disabled", kind: "node-api-native" },
+) {
   const { announcement } = server;
   assert.equal(announcement.status, "ready");
   assert.equal(announcement.runtimeId, "node");
@@ -49,7 +54,8 @@ async function validateWebuiServer(server, expectedServerId) {
   assert.equal(announcement.appId, "webui");
   assert.equal(announcement.stateVariantCount, 32);
   assert.equal(announcement.addonCapability.supported, true);
-  assert.equal(announcement.addonCapability.fallback, "disabled");
+  assert.equal(announcement.addonCapability.fallback, expectedAddon.fallback);
+  assert.equal(announcement.addonCapability.kind, expectedAddon.kind);
 
   const readyResponse = await fetch(`${announcement.url}/__bench/ready`);
   const metadata = await readyResponse.json();
@@ -122,6 +128,46 @@ test("node:http serves the complete suite as one buffered WebUI response", async
     assert.equal(metadata.responseMode, "complete");
     const result = await assertHtmlResponse(
       await fetch(`${announcement.url}/dynamic`),
+      "dynamic",
+    );
+    assertValidObservation(
+      collectObservation(result.body.toString("utf8")),
+      createRequestTodoState(TODO_STATE_VARIANTS[0], result.timestamp),
+    );
+  } finally {
+    await server.close();
+  }
+});
+
+test("node:http serves WebUI routes from the zero-addon AOT JS module", async () => {
+  const server = await startNodeHttpWebuiAotServer({
+    host: "127.0.0.1",
+    port: 0,
+  });
+  try {
+    await validateWebuiServer(server, "node-http", {
+      fallback: "not-applicable",
+      kind: "aot-js",
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test("node:http AOT JS serves the complete suite as one buffered response", async () => {
+  const server = await startNodeHttpWebuiAotServer({
+    host: "127.0.0.1",
+    port: 0,
+    responseMode: "complete",
+  });
+  try {
+    const metadata = await (
+      await fetch(`${server.announcement.url}/__bench/ready`)
+    ).json();
+    assert.equal(metadata.streaming, "buffered");
+    assert.equal(metadata.responseMode, "complete");
+    const result = await assertHtmlResponse(
+      await fetch(`${server.announcement.url}/dynamic`),
       "dynamic",
     );
     assertValidObservation(

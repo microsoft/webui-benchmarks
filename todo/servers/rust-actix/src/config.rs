@@ -56,12 +56,32 @@ impl ResponseMode {
     }
 }
 
+/// Which WebUI renderer serves requests. `aot` uses the Light DOM render
+/// functions compiled into the binary by `build.rs` (the `aot` feature)
+/// instead of decoding and interpreting `protocol.bin` at runtime.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RendererKind {
+    Runtime,
+    Aot,
+}
+
+impl RendererKind {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "runtime" => Ok(Self::Runtime),
+            "aot" => Ok(Self::Aot),
+            _ => anyhow::bail!("Invalid --renderer '{value}'; expected 'runtime' or 'aot'"),
+        }
+    }
+}
+
 /// Configuration for the isolated one-worker Actix benchmark server.
 pub struct ServerConfig {
     pub(crate) host: String,
     pub(crate) port: u16,
     pub(crate) plugin: HydrationPlugin,
     pub(crate) protocol_path: PathBuf,
+    pub(crate) renderer: RendererKind,
     pub(crate) response_mode: ResponseMode,
     pub(crate) states_path: PathBuf,
     pub(crate) tls: bool,
@@ -79,10 +99,12 @@ impl ServerConfig {
             port: 3006,
             plugin: HydrationPlugin::WebUi,
             protocol_path: manifest_dir.join("../../apps/webui-lightdom/dist/protocol.bin"),
+            renderer: RendererKind::Runtime,
             response_mode: ResponseMode::Progressive,
             states_path: manifest_dir.join("../generated/todo-states.json"),
             tls: false,
         };
+        let mut protocol_overridden = false;
         let mut args = args.into_iter();
         while let Some(argument) = args.next() {
             if argument == "--tls" {
@@ -96,10 +118,26 @@ impl ServerConfig {
                 "--host" => config.host = value,
                 "--port" => config.port = value.parse().context("Invalid --port")?,
                 "--plugin" => config.plugin = HydrationPlugin::parse(&value)?,
-                "--protocol" => config.protocol_path = PathBuf::from(value),
+                "--protocol" => {
+                    config.protocol_path = PathBuf::from(value);
+                    protocol_overridden = true;
+                }
+                "--renderer" => config.renderer = RendererKind::parse(&value)?,
                 "--response-mode" => config.response_mode = ResponseMode::parse(&value)?,
                 "--states" => config.states_path = PathBuf::from(value),
                 _ => anyhow::bail!("Unknown option '{argument}'"),
+            }
+        }
+        if config.renderer == RendererKind::Aot {
+            if !cfg!(feature = "aot") {
+                anyhow::bail!(
+                    "--renderer aot requires the ssr-framework-bench-todo-actix-aot binary (cargo feature 'aot')"
+                );
+            }
+            if config.plugin != HydrationPlugin::WebUi || protocol_overridden {
+                anyhow::bail!(
+                    "--renderer aot serves only the compiled-in WebUI Light DOM protocol; omit --plugin and --protocol"
+                );
             }
         }
         Ok(config)
@@ -156,5 +194,26 @@ mod tests {
             ServerConfig::from_args(["--response-mode".to_owned(), "eventual".to_owned(),])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn aot_renderer_requires_the_feature_and_the_compiled_light_protocol() {
+        let aot = ServerConfig::from_args(["--renderer".to_owned(), "aot".to_owned()]);
+        assert_eq!(aot.is_ok(), cfg!(feature = "aot"));
+        assert!(ServerConfig::from_args([
+            "--renderer".to_owned(),
+            "aot".to_owned(),
+            "--plugin".to_owned(),
+            "fast-v3".to_owned(),
+        ])
+        .is_err());
+        assert!(ServerConfig::from_args([
+            "--renderer".to_owned(),
+            "aot".to_owned(),
+            "--protocol".to_owned(),
+            "other.bin".to_owned(),
+        ])
+        .is_err());
+        assert!(ServerConfig::from_args(["--renderer".to_owned(), "jit".to_owned()]).is_err());
     }
 }

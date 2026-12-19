@@ -252,6 +252,25 @@ const definitions = Object.freeze({
       "cargo build --release -p ssr-framework-bench-todo-actix",
     id: "rust-actix",
   }),
+  // A separate binary keeps the runtime Actix binary a pure protocol
+  // interpreter: `--features aot` without `--bin` would rebuild it too.
+  "rust-actix-aot": Object.freeze({
+    ...benchmarkCargoInvocation([
+      "build",
+      "--release",
+      "-p",
+      "ssr-framework-bench-todo-actix",
+      "--features",
+      "aot",
+      "--bin",
+      "ssr-framework-bench-todo-actix-aot",
+    ]),
+    cwd: REPOSITORY_ROOT,
+    dependsOn: Object.freeze(["webui", "state-pool"]),
+    display:
+      "cargo build --release -p ssr-framework-bench-todo-actix --features aot --bin ssr-framework-bench-todo-actix-aot",
+    id: "rust-actix-aot",
+  }),
   "tls-material": Object.freeze({
     ...benchmarkCargoInvocation([
       "build",
@@ -316,6 +335,7 @@ const BUILD_ORDER = Object.freeze([
   "state-pool",
   "bun-serve",
   "rust-actix",
+  "rust-actix-aot",
   "tls-material",
   "full-stack-next",
   "full-stack-nuxt",

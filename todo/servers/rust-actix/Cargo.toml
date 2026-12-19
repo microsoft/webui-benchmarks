@@ -10,9 +10,19 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false
+build = "build.rs"
 
 [features]
 optimized-webui-writer = []
+# Compiles the Light DOM protocol (todo/apps/webui-lightdom/dist/protocol.bin)
+# into monomorphic Rust render functions at build time. Build it only through
+# the dedicated AOT binary so the runtime binary stays a pure protocol interpreter.
+aot = ["dep:microsoft-webui-codegen-rust"]
+
+[[bin]]
+name = "ssr-framework-bench-todo-actix-aot"
+path = "src/bin/aot.rs"
+required-features = ["aot"]
 
 [dependencies]
 actix-web = { workspace = true, features = ["rustls-0_23"] }
@@ -27,6 +37,9 @@ time = { workspace = true }
 tokio = { workspace = true }
 microsoft-webui-handler = { workspace = true }
 mimalloc = { workspace = true }
+
+[build-dependencies]
+microsoft-webui-codegen-rust = { workspace = true, optional = true }
 
 [lints]
 workspace = true

@@ -4,7 +4,7 @@
 # WebUI benchmarks
 
 This repository is the canonical home of the WebUI SSR framework benchmark
-suite. It compares fifteen equivalent routed workspace applications in one
+suite. It compares seventeen equivalent routed workspace applications in one
 official dynamic SSR matrix, with browser hydration, interaction, profiling,
 and correctness measurements alongside the runner. Generated reports are
 stored locally and are not tracked in Git.
@@ -18,23 +18,33 @@ and measurement methodology; this suite is not a universal framework ranking.
 | # | Case id | Product SSR renderer | HTTP transport |
 | --- | --- | --- | --- |
 | 1 | `webui-rust-actix` | `webui-handler` `StreamingResponse` (Rust) | `actix-web` |
-| 2 | `webui-shadowdom-rust-actix` | `StreamingResponse` (Rust, Shadow DOM) | `actix-web` |
-| 3 | `webui-fast-rust-actix` | chunked `ResponseWriter` (Rust, FAST V3) | `actix-web` |
-| 4 | `webui-bun-serve` | `@microsoft/webui` `Protocol.streamResponse` (Light DOM) | `Bun.serve` |
-| 5 | `webui-node-http` | `@microsoft/webui` `Protocol.streamResponse` (Light DOM) | `node:http` |
-| 6 | `sveltekit` | SvelteKit production SSR | `@sveltejs/adapter-node` |
-| 7 | `nuxt` | Nuxt production SSR | nitro node-server |
-| 8 | `next` | Next.js production App Router SSR | `next start` |
-| 9 | `astro` | Astro production SSR + hydrated Preact island | `@astrojs/node` |
-| 10 | `vue` | `@vue/server-renderer` `renderToWebStream` | `node:http` |
-| 11 | `preact` | `preact-render-to-string` `renderToReadableStream` | `node:http` |
-| 12 | `react` | `react-dom/server` `renderToReadableStream` | `node:http` |
-| 13 | `react-tanstack` | React stream + TanStack Router `renderRouterToStream` | `node:http` |
-| 14 | `solid` | `@solidjs/web` `renderToStream` | `node:http` |
-| 15 | `lit` | `@lit-labs/ssr` `RenderResultReadable` (declarative shadow DOM) | `node:http` |
+| 2 | `webui-aot-rust-actix` | generated AOT Rust (`webui-codegen-rust`, Light DOM) | `actix-web` |
+| 3 | `webui-shadowdom-rust-actix` | `StreamingResponse` (Rust, Shadow DOM) | `actix-web` |
+| 4 | `webui-fast-rust-actix` | chunked `ResponseWriter` (Rust, FAST V3) | `actix-web` |
+| 5 | `webui-bun-serve` | `@microsoft/webui` `Protocol.streamResponse` (Light DOM) | `Bun.serve` |
+| 6 | `webui-node-http` | `@microsoft/webui` `Protocol.streamResponse` (Light DOM) | `node:http` |
+| 7 | `webui-aot-node-http` | generated AOT JS `streamResponse` (Light DOM, zero-addon) | `node:http` |
+| 8 | `sveltekit` | SvelteKit production SSR | `@sveltejs/adapter-node` |
+| 9 | `nuxt` | Nuxt production SSR | nitro node-server |
+| 10 | `next` | Next.js production App Router SSR | `next start` |
+| 11 | `astro` | Astro production SSR + hydrated Preact island | `@astrojs/node` |
+| 12 | `vue` | `@vue/server-renderer` `renderToWebStream` | `node:http` |
+| 13 | `preact` | `preact-render-to-string` `renderToReadableStream` | `node:http` |
+| 14 | `react` | `react-dom/server` `renderToReadableStream` | `node:http` |
+| 15 | `react-tanstack` | React stream + TanStack Router `renderRouterToStream` | `node:http` |
+| 16 | `solid` | `@solidjs/web` `renderToStream` | `node:http` |
+| 17 | `lit` | `@lit-labs/ssr` `RenderResultReadable` (declarative shadow DOM) | `node:http` |
 
 The WebUI rows isolate Light DOM across three runtime hosts, Shadow DOM on the
-canonical Rust host, and FAST V3 hydration. WebUI Shadow DOM, FAST V3, and Lit
+canonical Rust host, and FAST V3 hydration. The two AOT rows render the same
+Light DOM protocol through code generated at build time instead of the runtime
+protocol interpreter: `webui-aot-rust-actix` compiles `protocol.bin` into the
+separate `ssr-framework-bench-todo-actix-aot` binary (`--features aot`), and
+`webui-aot-node-http` imports the `emitJsSsr` module `dist/protocol.ssr.mjs`
+without loading the Node-API addon. Generated Rust `render_streaming` still
+decodes an embedded protocol and delegates to `WebUIHandler`, so the AOT Rust
+row differs from `webui-rust-actix` mainly in the complete suite and partial
+navigation, which use fully generated code. WebUI Shadow DOM, FAST V3, and Lit
 are the three shadow-DOM products, so the suite separates the shadow-root cost
 from the framework rendering it. The production framework rows use their real
 production build and server adapters. Product renderers without a canonical
@@ -107,9 +117,9 @@ with the new versions.
 
 ## WebUI dependency strategy
 
-The canonical manifests benchmark the released WebUI `3.5.1` npm packages
+The canonical manifests benchmark the released WebUI `3.6.1` npm packages
 (`@microsoft/webui`, `@microsoft/webui-framework`, `@microsoft/webui-delivery`)
-and `microsoft-webui-handler` crate. The package lock, Cargo lock, report
+and `microsoft-webui-handler` and `microsoft-webui-codegen-rust` crates. The package lock, Cargo lock, report
 metadata, and fixture digest retain the exact resolved dependency evidence.
 
 Use source-link mode for the fastest development loop. It builds WebUI,
@@ -117,7 +127,7 @@ WebUI Framework, and WebUI Router from any checkout, mirrors their publishable
 outputs into an ignored same-volume snapshot, and redirects only those package
 links without changing pnpm's canonical dependency graph or lockfile. The
 same-volume snapshot also supports checkouts on another drive. Cargo commands
-patch the local Rust handler directly, and protocol builds use the checkout's
+patch the local Rust handler and AOT code generator directly, and protocol builds use the checkout's
 native addon:
 
 ```powershell
@@ -131,7 +141,7 @@ refreshed explicitly with `pnpm run webui:sync`.
 Use `--ref` instead of `--path` to create an untracked shallow checkout:
 
 ```bash
-pnpm run webui:local -- --ref v3.5.1
+pnpm run webui:local -- --ref v3.6.1
 pnpm run build
 ```
 
@@ -279,7 +289,7 @@ process/context/page, and the shared interaction sequence.
 
 ## Response-mode suites
 
-The official 15-row product matrix is measured in two response-mode suites.
+The official 17-row product matrix is measured in two response-mode suites.
 Product identity (case id, app id, transport, runtime) never changes between
 them: only the response contract does. Every case exposes a `responseMode`
 field (`complete` or `progressive`), and reports never mix the two: a report's
@@ -293,7 +303,8 @@ one fully collected HTML response. Primary metrics: completion
 requests/second, p95 latency, render CPU, response bytes, and memory.
 
 - **WebUI Rust (Light DOM, Shadow DOM, FAST V3)** always calls
-  `WebUIHandler::render` -- never `render_streaming` -- directly in the single
+  `WebUIHandler::render` (the AOT row calls the generated `render`) -- never
+  `render_streaming` -- directly in the single
   Actix worker and answers with one `Content-Length` response. It does not
   allocate the progressive suite's render thread or projected worker-state
   clone (`todo/servers/rust-actix/src/lib.rs`).
@@ -302,6 +313,7 @@ requests/second, p95 latency, render CPU, response bytes, and memory.
   `render()` adapter -- the same complete-response API (`renderToString`,
   `renderRouterToString`, ...) they already shipped alongside `renderStream()`
   -- instead of collecting the native stream (`todo/servers/lib/contract.mjs`).
+  The AOT JS row calls the generated module's `renderToBytes`.
 - **SvelteKit and Nuxt** were already buffered in the progressive suite (their
   production adapters have no native streaming path), so both suites measure
   the identical mechanism for them.
@@ -335,7 +347,7 @@ workload in the progressive suite: an above-the-fold shell/workbench that
 renders immediately, with the below-the-fold todo list resolving later through
 a shared, configured async readiness delay, driven for WebUI by its
 resumable `StreamingSession` boundary API. The canonical WebUI dependency
-(`@microsoft/webui@3.5.1`; see `todo/runner/lib/cases.mjs`'s
+(`@microsoft/webui@3.6.1`; see `todo/runner/lib/cases.mjs`'s
 `ASYNC_DATA_BOUNDARY_CAPABILITY`) exposes that API, but the dedicated workload
 is not implemented yet. This gap is disclosed as metadata
 (`status: "available-pending-benchmark-implementation"`) and the progressive
@@ -382,8 +394,8 @@ pnpm run export:webui -- --input results/benchmark-summary.json
 
 The extractor writes `webui.json` beside the input by default. Pass
 `--output <path>` to choose another location. By default it keeps only the
-canonical `webui-rust-actix` row. Pass `--all` to retain the Shadow DOM, FAST,
-Bun, and Node WebUI variants too:
+canonical `webui-rust-actix` row. Pass `--all` to retain the AOT, Shadow DOM,
+FAST, Bun, and Node WebUI variants too:
 
 ```bash
 pnpm run export:webui -- \

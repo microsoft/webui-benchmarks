@@ -22,3 +22,14 @@ export function bunServeBinaryPath(platform = process.platform) {
   const extension = platform === "win32" ? ".exe" : "";
   return resolve(BUILD_ROOT, "bun", `webui-bun-serve${extension}`);
 }
+
+/** The Actix binary for a renderer: the runtime interpreter or generated AOT code. */
+export function rustBinaryPath(renderer = "runtime", platform = process.platform) {
+  const extension = platform === "win32" ? ".exe" : "";
+  const suffix = renderer === "aot" ? "-aot" : "";
+  return resolve(
+    BUILD_ROOT,
+    "release",
+    `ssr-framework-bench-todo-actix${suffix}${extension}`,
+  );
+}

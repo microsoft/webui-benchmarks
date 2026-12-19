@@ -210,11 +210,15 @@ export function webuiCargoArguments(
   if (checkout === null) {
     return [...args];
   }
-  const handler = resolve(checkout, "crates", "webui-handler")
-    .replaceAll("\\", "\\\\");
+  // The AOT Actix binary generates code against `webui_handler::aot_runtime`,
+  // so the code generator must come from the same checkout as the handler.
   return [
-    "--config",
-    `patch.crates-io.microsoft-webui-handler.path="${handler}"`,
+    ...["webui-handler", "webui-codegen-rust"].flatMap((crate) => [
+      "--config",
+      `patch.crates-io.microsoft-${crate}.path="${
+        resolve(checkout, "crates", crate).replaceAll("\\", "\\\\")
+      }"`,
+    ]),
     ...args,
   ];
 }
