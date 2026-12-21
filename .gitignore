@@ -16,6 +16,7 @@ todo/apps/*/.output/
 todo/apps/*/.svelte-kit/
 todo/apps/*/build/
 todo/servers/generated/
+dom-ops/.dist/
 
 coverage/
 playwright-report/
