@@ -71,7 +71,7 @@ test("aggregateResults computes medians and formatTerminalReport renders compari
   assert.equal(computeIqr([10, 20, 30, 40]), 15);
 
   const frameworks = [
-    { id: "webui-light", label: "WebUI (Light DOM)", version: "3.6.1", bundleBytes: 80_000, concurrencyModel: "microtask-batched" },
+    { id: "webui-light", label: "WebUI (Light DOM)", version: "3.6.2", bundleBytes: 80_000, concurrencyModel: "microtask-batched" },
     { id: "react", label: "React", version: "19.3.1", bundleBytes: 240_000, concurrencyModel: "concurrent-startTransition" },
   ];
   const rawRounds = [
