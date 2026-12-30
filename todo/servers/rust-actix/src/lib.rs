@@ -1115,7 +1115,7 @@ fn create_renderer(config: &ServerConfig) -> Result<Renderer> {
         RendererKind::Runtime => {
             let protocol_bytes = std::fs::read(&config.protocol_path)
                 .with_context(|| format!("Failed to read {}", config.protocol_path.display()))?;
-            let protocol = Protocol::from_protobuf(&protocol_bytes).with_context(|| {
+            let protocol = Protocol::from_bytes(&protocol_bytes).with_context(|| {
                 format!("Failed to decode {}", config.protocol_path.display())
             })?;
             Ok(Renderer::Runtime {

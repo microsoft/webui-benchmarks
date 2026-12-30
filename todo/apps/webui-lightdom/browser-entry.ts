@@ -62,11 +62,6 @@ function afterInitialPaint(): Promise<void> {
   });
 }
 
-const loaders = {
-  "activity-page": () => import("./src/activity-page/activity-page.js"),
-  "settings-page": () => import("./src/settings-page/settings-page.js"),
-};
-
 function waitForHydrated(): Promise<void> {
   if (benchmarkGlobal.__TODO_BENCH_HYDRATED__?.status === "hydrated") {
     return Promise.resolve();
@@ -84,9 +79,15 @@ const activate = (): Promise<void> => {
   activation ??= Promise.all([
     import("./component-definitions.js"),
     import("@microsoft/webui-delivery/router.js"),
-  ]).then(async ([, { WebUIRouter, navigationCache }]) => {
+  ]).then(async ([{ loadRouteAotClient, routeLoaders, startWebUIRuntime }, { WebUIRouter, navigationCache }]) => {
+    await startWebUIRuntime();
     const router = new WebUIRouter();
-    router.start({ cache: navigationCache(), loaders, preload });
+    router.start({
+      aotRoutes: loadRouteAotClient,
+      cache: navigationCache(),
+      loaders: routeLoaders,
+      preload,
+    });
     await waitForHydrated();
   });
   return activation;
