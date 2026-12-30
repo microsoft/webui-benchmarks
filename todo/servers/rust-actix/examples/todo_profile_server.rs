@@ -202,7 +202,7 @@ struct Announcement {
 fn load_state(config: &Config) -> Result<web::Data<ProfileState>> {
     let protocol_bytes = std::fs::read(&config.protocol_path)
         .with_context(|| format!("failed to read {}", config.protocol_path.display()))?;
-    let protocol = Protocol::from_protobuf(&protocol_bytes)
+    let protocol = Protocol::from_bytes(&protocol_bytes)
         .with_context(|| format!("failed to decode {}", config.protocol_path.display()))?;
     let state_bytes = std::fs::read(&config.states_path)
         .with_context(|| format!("failed to read {}", config.states_path.display()))?;

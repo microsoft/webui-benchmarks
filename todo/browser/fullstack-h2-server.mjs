@@ -56,16 +56,15 @@ async function loadHandler(appId) {
     )).handler;
   }
   if (appId === "nuxt") {
-    const nitroPath = resolve(
-      appRoot,
-      ".output",
-      "server",
-      "chunks",
-      "nitro",
-      "nitro.mjs",
-    );
-    if (!existsSync(nitroPath)) {
-      throw new Error(`Nuxt Nitro server artifact not found: ${nitroPath}`);
+    const nitroCandidates = [
+      resolve(appRoot, ".output", "server", "chunks", "nitro", "nitro.mjs"),
+      resolve(appRoot, ".output", "server", "chunks", "_", "nitro.mjs"),
+    ];
+    const nitroPath = nitroCandidates.find((candidate) => existsSync(candidate));
+    if (nitroPath === undefined) {
+      throw new Error(
+        `Nuxt Nitro server artifact not found. Checked: ${nitroCandidates.join(", ")}`,
+      );
     }
     const internalPort = await reservePort();
     const child = spawn(process.execPath, [

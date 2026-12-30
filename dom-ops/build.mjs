@@ -2,7 +2,10 @@
 // Licensed under the MIT license.
 
 import { Protocol } from "@microsoft/webui";
-import { build as buildWebuiProtocol } from "@microsoft/webui/build.js";
+import {
+  build as buildWebuiProtocol,
+  createRuntimeDefines,
+} from "@microsoft/webui/build.js";
 import { transform as transformSolid } from "@solidjs/compiler";
 import { compileScript as compileVueScript, parse as parseVueSfc } from "@vue/compiler-sfc";
 import { build as buildEsbuild } from "esbuild";
@@ -258,6 +261,15 @@ async function buildWebuiApp({ distDir, dom, id, stylesCss }) {
     minify: true,
     plugin: "webui",
   });
+  if (!built.jsClientFiles || !built.jsClientEntry) {
+    throw new Error("buildWebuiProtocol({ plugin: 'webui' }) did not return AOT client files");
+  }
+  for (const [relativePath, content] of Object.entries(built.jsClientFiles)) {
+    const destination = resolve(stagingDir, relativePath);
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, content, "utf8");
+  }
+  const clientModulePath = resolve(stagingDir, built.jsClientEntry);
 
   const protocol = new Protocol(built.protocol, { plugin: "webui" });
   const renderedHtml = protocol
@@ -265,22 +277,25 @@ async function buildWebuiApp({ distDir, dom, id, stylesCss }) {
     .toString("utf8");
   await writeFile(resolve(outDir, "index.html"), renderedHtml, "utf8");
 
-  const entryPoint = resolve(
-    here,
-    "apps",
-    dom === "shadow" ? "webui-shadow" : "webui-light",
-    "entry.ts",
-  );
-
+  const appDir = resolve(here, "apps", dom === "shadow" ? "webui-shadow" : "webui-light");
   const esbuildResult = await buildEsbuild({
     banner: BANNER,
     bundle: true,
     conditions: ["browser"],
     define: {
-      __WEBUI_DEV__: "false",
+      ...createRuntimeDefines(built),
       "process.env.NODE_ENV": '"production"',
     },
-    entryPoints: [entryPoint],
+    stdin: {
+      contents: [
+        `import { registerAotClient } from ${JSON.stringify(clientModulePath)};`,
+        `import { startBenchRuntime } from "./entry.ts";`,
+        "startBenchRuntime(registerAotClient);",
+      ].join("\n"),
+      loader: "ts",
+      resolveDir: appDir,
+      sourcefile: "dom-ops-webui-entry.ts",
+    },
     format: "esm",
     legalComments: "none",
     metafile: true,

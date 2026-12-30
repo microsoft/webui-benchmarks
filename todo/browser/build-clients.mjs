@@ -20,8 +20,28 @@ const ENTRY_EXTENSIONS = Object.freeze({
   "webui-fast": "mjs",
 });
 
+const WEBUI_APP_DIRECTORY = Object.freeze({
+  webui: "webui-lightdom",
+  "webui-fast": "webui-fast",
+});
+
 function isWebUiClient(appId) {
   return appId === "webui" || appId === "webui-fast";
+}
+
+async function loadRuntimeDefines(appId) {
+  const appDirectory = WEBUI_APP_DIRECTORY[appId];
+  if (appDirectory === undefined) return {};
+  try {
+    return JSON.parse(
+      await readFile(
+        resolve(here, "..", "apps", appDirectory, "dist", "runtime-defines.json"),
+        "utf8",
+      ),
+    );
+  } catch {
+    return {};
+  }
 }
 
 function packageContributionBytes(metafile, packageName) {
@@ -38,7 +58,7 @@ function packageContributionBytes(metafile, packageName) {
   return bytes;
 }
 
-function buildOptions(appId) {
+async function buildOptions(appId) {
   const extension = ENTRY_EXTENSIONS[appId];
   if (extension === undefined) {
     throw new RangeError(`No controlled browser client for '${appId}'`);
@@ -51,6 +71,7 @@ function buildOptions(appId) {
     bundle: true,
     define: {
       __WEBUI_DEV__: "false",
+      ...(await loadRuntimeDefines(appId)),
       "process.env.NODE_ENV": '"production"',
     },
     entryPoints: [resolve(here, "client", `${appId}.${extension}`)],
@@ -109,7 +130,7 @@ async function buildClient(appId) {
     const { build } = await import("../apps/lit/build.mjs");
     await build();
   }
-  const options = buildOptions(appId);
+  const options = await buildOptions(appId);
   const result = await buildBundle(options);
   const javascript = result.outputFiles.find(
     ({ path }) => basename(path) === `${appId}.js`,

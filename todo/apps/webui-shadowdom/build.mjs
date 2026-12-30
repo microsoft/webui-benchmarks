@@ -1,7 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
-import { build as buildProtocol } from "@microsoft/webui/build.js";
+import { build as buildProtocol, createRuntimeDefines } from "@microsoft/webui/build.js";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const outputPath = resolve(here, "dist");
 const generatedSourcePath = resolve(outputPath, "src");
 const protocolPath = resolve(outputPath, "protocol.bin");
+const runtimeDefinesPath = resolve(outputPath, "runtime-defines.json");
 const lightAppPath = resolve(here, "..", "webui-lightdom");
 const linkedStylesPath = resolve(
   lightAppPath,
@@ -67,6 +68,16 @@ async function writeCssFiles(cssFiles) {
       "utf8",
     );
   }
+}
+
+async function writeClientFiles(root, files) {
+  await Promise.all(
+    Object.entries(files ?? {}).map(async ([relativePath, content]) => {
+      const destination = resolve(root, relativePath);
+      await mkdir(dirname(destination), { recursive: true });
+      await writeFile(destination, content, "utf8");
+    }),
+  );
 }
 
 export function build() {
@@ -132,12 +143,22 @@ export function build() {
     });
     await Promise.all([
       writeFile(protocolPath, result.protocol),
+      writeFile(
+        runtimeDefinesPath,
+        JSON.stringify(createRuntimeDefines(result), null, 2),
+        "utf8",
+      ),
       writeCssFiles(result.cssFiles),
+      writeClientFiles(generatedSourcePath, result.jsClientFiles),
     ]);
     return {
       cssFiles: result.cssFiles,
+      jsClientEntry: result.jsClientEntry,
+      jsClientFiles: result.jsClientFiles,
+      jsClientRoutesEntry: result.jsClientRoutesEntry,
       protocol: result.protocol,
       protocolPath,
+      runtimeDefines: createRuntimeDefines(result),
     };
   });
   return buildPromise;

@@ -3,7 +3,7 @@
 
 import { existsSync, realpathSync, readFileSync } from "node:fs";
 import process from "node:process";
-import { isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { TODO_STATE_VARIANTS } from "../../shared/state.mjs";
 import { createWebuiRenderState } from "../../shared/webui-state.mjs";
 import {
@@ -203,8 +203,27 @@ export async function createWebuiRouteController({
   }
 
   let protocol;
+  let shardManifest = null;
   try {
-    protocol = new Protocol(readFileSync(resolvedProtocolPath), { plugin: "webui" });
+    const protocolDir = dirname(resolvedProtocolPath);
+    const shardsManifestPath = resolve(protocolDir, "protocol-shards", "shards.json");
+    if (existsSync(shardsManifestPath) && typeof Protocol.fromShell === "function") {
+      shardManifest = JSON.parse(readFileSync(shardsManifestPath, "utf8"));
+      const shellPath = resolve(protocolDir, shardManifest.shell?.href ?? "");
+      if (!shellPath || !existsSync(shellPath)) {
+        throw new Error(`Missing sharded protocol shell for ${resolvedProtocolPath}`);
+      }
+      protocol = Protocol.fromShell(readFileSync(shellPath), { plugin: "webui" });
+      for (const shard of shardManifest.shards ?? []) {
+        const shardPath = resolve(protocolDir, shard.href);
+        protocol.loadShard(shard.id, readFileSync(shardPath));
+      }
+      if (typeof protocol.setMaxLoadedShards === "function") {
+        protocol.setMaxLoadedShards((shardManifest.shards?.length ?? 0) + 1);
+      }
+    } else {
+      protocol = new Protocol(readFileSync(resolvedProtocolPath), { plugin: "webui" });
+    }
     if (typeof protocol.render !== "function") {
       throw new TypeError(
         `The native addon must provide render(); observed ${typeof protocol.render}`,
@@ -213,6 +232,12 @@ export async function createWebuiRouteController({
   } catch (cause) {
     throw nativeLoadError(runtimeId, addon.path, cause);
   }
+
+  const prepareRoute = (requestPath, mode) => {
+    if (!shardManifest || typeof protocol.prepareShardRoute !== "function") return null;
+    const prepared = protocol.prepareShardRoute("index.html", requestPath, mode);
+    return prepared;
+  };
 
   return createRouteController({
     addonCapability: {
@@ -225,15 +250,35 @@ export async function createWebuiRouteController({
     },
     appId: "webui",
     render(state, requestPath) {
+      const prepared = prepareRoute(requestPath, "buffered");
+      if (prepared?.isReady?.()) {
+        try {
+          return prepared.render(createWebuiRenderState(state), { requestPath });
+        } finally {
+          prepared.release?.();
+        }
+      }
+      prepared?.release?.();
       return protocol.render(createWebuiRenderState(state), { requestPath });
     },
     renderStream(state, requestPath) {
+      const prepared = prepareRoute(requestPath, "streaming");
+      prepared?.release?.();
       return streamWebuiSession(
         protocol.streamResponse({ requestPath }),
         createWebuiRenderState(state),
       );
     },
     renderPartial(state, requestPath, inventoryHex) {
+      const prepared = prepareRoute(requestPath, "buffered");
+      if (prepared?.isReady?.() && typeof prepared.renderPartial === "function") {
+        try {
+          return prepared.renderPartial(createWebuiRenderState(state), inventoryHex);
+        } finally {
+          prepared.release?.();
+        }
+      }
+      prepared?.release?.();
       return protocol.renderPartial(
         createWebuiRenderState(state),
         "index.html",
