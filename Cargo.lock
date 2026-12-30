@@ -960,9 +960,9 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "microsoft-webui-codegen-rust"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa3d9de2079c6f2caab72fe868f0df2b125ea345e823682a900050aa556153a3"
+checksum = "b8c841b507fb7816f86f70f03ee787f65813b7cd53c18e83b1040c4a15f4d156"
 dependencies = [
  "microsoft-webui-handler",
  "microsoft-webui-protocol",
@@ -972,9 +972,9 @@ dependencies = [
 
 [[package]]
 name = "microsoft-webui-expressions"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41a63163726ea57baf232f87843af681a5a1bad99f33b882a2a5ee3d698e18c8"
+checksum = "279f2c97f9749747532a0d017989825f4a191a53cb10af398f293d863d19479c"
 dependencies = [
  "microsoft-webui-protocol",
  "microsoft-webui-state",
@@ -984,9 +984,9 @@ dependencies = [
 
 [[package]]
 name = "microsoft-webui-handler"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ed5b34363c01ef819d39c58a43a4f3d9d64f44ae957ad5d62b33970d76efb26"
+checksum = "74083f476f1831ca08ef7e5fe3315c89b8ef636766c85c7d5528be718bd4a488"
 dependencies = [
  "memchr",
  "microsoft-webui-expressions",
@@ -999,9 +999,9 @@ dependencies = [
 
 [[package]]
 name = "microsoft-webui-protocol"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a86a99285128ad866d218d4e8cd9af2d723cd15751845d76547dd71200bab2b1"
+checksum = "8cb6336d8481b3383921898f4a36eab697056296d083a96a5e94ecc47d541ddf"
 dependencies = [
  "memchr",
  "prost",
@@ -1012,9 +1012,9 @@ dependencies = [
 
 [[package]]
 name = "microsoft-webui-state"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3697baef04ba8bf4dd45f77cf47879de94682a19489c155a3c0511bf54e9da68"
+checksum = "b894d963107513aa7d35496735dbf622076de4503ac2200cd34a94bd42158e72"
 dependencies = [
  "microsoft-webui-state-derive",
  "serde",
@@ -1024,9 +1024,9 @@ dependencies = [
 
 [[package]]
 name = "microsoft-webui-state-derive"
-version = "3.6.2"
+version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44bdbd47894f522fd818e99bf9cfe16e135a8822aa1d883ff2143b33ddd6e243"
+checksum = "b9dc7ed6c5f4e36e7d6cfefe39c579621a536a26e988e8629165b1af297b4658"
 dependencies = [
  "proc-macro2",
  "quote",
